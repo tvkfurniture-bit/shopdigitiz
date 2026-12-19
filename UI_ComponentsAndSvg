@@ -1,0 +1,427 @@
+<!-- ==========================================================================
+     SHOPDIGITIZE™ — REUSABLE UI PRIMITIVES, I18N, FORMATTERS & BRAND SVGs
+     File: UI_ComponentsAndSvg.html
+     ========================================================================== -->
+<script>
+  /**
+   * 1. GLOBAL DETERMINISTIC FORMATTERS & XSS SANITIZER
+   */
+  window.Formatters = {
+    esc: function(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    },
+
+    money: function(amount, symbolOverride) {
+      var sym = symbolOverride ||
+        (window.AppState && AppState.shop && AppState.shop.currencySymbol) ||
+        (window.AppState && AppState.selectedPricing && AppState.selectedPricing.currencySymbol) ||
+        '$';
+      var num = Math.round((Number(amount) || 0) * 100) / 100;
+      return sym + num.toFixed(2);
+    },
+
+    dateShort: function(isoStr) {
+      if (!isoStr) return '—';
+      try {
+        var d = new Date(isoStr);
+        if (isNaN(d.getTime())) return String(isoStr);
+        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      } catch (e) {
+        return String(isoStr).slice(0, 10);
+      }
+    },
+
+    dateTime: function(isoStr) {
+      if (!isoStr) return '—';
+      try {
+        var d = new Date(isoStr);
+        if (isNaN(d.getTime())) return String(isoStr);
+        return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return String(isoStr).slice(0, 16);
+      }
+    },
+
+    countryOptionsHtml: function(selectedCode) {
+      var presets = (window.AppState && AppState.publicConfig && AppState.publicConfig.countryPresets) || {
+        GLOBAL: { countryCode: 'GLOBAL', countryName: 'Global (USD)' },
+        IN: { countryCode: 'IN', countryName: 'India (INR ₹)' },
+        US: { countryCode: 'US', countryName: 'United States (USD $)' },
+        GB: { countryCode: 'GB', countryName: 'United Kingdom (GBP £)' },
+        AE: { countryCode: 'AE', countryName: 'UAE (AED)' },
+        SG: { countryCode: 'SG', countryName: 'Singapore (SGD S$)' }
+      };
+      var sel = String(selectedCode || 'GLOBAL').toUpperCase();
+      return Object.keys(presets).map(function(code) {
+        var p = presets[code];
+        return '<option value="' + Formatters.esc(code) + '" ' + (code === sel ? 'selected' : '') + '>' +
+          Formatters.esc(p.countryName) + ' (' + Formatters.esc(p.currencyCode || 'USD') + ')' +
+          '</option>';
+      }).join('');
+    },
+
+    dialCodeOptionsHtml: function(selectedDial) {
+      var dials = [
+        { code: '+1', label: '+1 (US/CA)' },
+        { code: '+44', label: '+44 (UK)' },
+        { code: '+91', label: '+91 (IN)' },
+        { code: '+971', label: '+971 (AE)' },
+        { code: '+65', label: '+65 (SG)' },
+        { code: '+61', label: '+61 (AU)' },
+        { code: '+49', label: '+49 (EU)' },
+        { code: '+254', label: '+254 (KE)' },
+        { code: '+234', label: '+234 (NG)' }
+      ];
+      var sel = String(selectedDial || '+1');
+      return dials.map(function(d) {
+        return '<option value="' + d.code + '" ' + (d.code === sel ? 'selected' : '') + '>' + d.label + '</option>';
+      }).join('');
+    }
+  };
+
+  /**
+   * 2. GLOBAL & REGIONAL I18N DICTIONARY (EN, HI, MR, BN)
+   */
+  window.I18n = {
+    lang: 'en',
+    dict: {
+      en: {
+        nav_home: 'Home',
+        nav_features: 'Features',
+        nav_pricing: 'Pricing',
+        nav_localstore: 'LocalStore™',
+        nav_contact: 'Contact',
+        cta_start_trial: 'Start 14-Day Free Trial',
+        cta_login: 'Merchant Login',
+        dash_today_sales: "Today's Sales",
+        dash_khata: 'Customer Credit / Khata',
+        dash_low_stock: 'Low Stock Alerts',
+        dash_online_orders: 'Online Orders'
+      },
+      hi: {
+        nav_home: 'होम',
+        nav_features: 'फीचर्स',
+        nav_pricing: 'प्लान्स',
+        nav_localstore: 'लोकलस्टोर™',
+        nav_contact: 'संपर्क करें',
+        cta_start_trial: '14-दिन का फ्री ट्रायल शुरू करें',
+        cta_login: 'लॉगिन करें',
+        dash_today_sales: 'आज की बिक्री',
+        dash_khata: 'ग्राहक उधार (खाता)',
+        dash_low_stock: 'कम स्टॉक अलर्ट',
+        dash_online_orders: 'ऑनलाइन ऑर्डर'
+      },
+      mr: {
+        nav_home: 'मुख्यपृष्ठ',
+        nav_features: 'वैशिष्ट्ये',
+        nav_pricing: 'किंमत',
+        nav_localstore: 'लोकलस्टोअर™',
+        nav_contact: 'संपर्क',
+        cta_start_trial: '१४ दिवसांची मोफत चाचणी सुरू करा',
+        cta_login: 'लॉगिन करा',
+        dash_today_sales: 'आजची विक्री',
+        dash_khata: 'ग्राहक उधारी (खाते)',
+        dash_low_stock: 'कमी स्टॉक अलर्ट',
+        dash_online_orders: 'ऑनलाइन ऑर्डर्स'
+      },
+      bn: {
+        nav_home: 'হোম',
+        nav_features: 'ফিচার',
+        nav_pricing: 'মূল্য',
+        nav_localstore: 'লোকালস্টোর™',
+        nav_contact: 'যোগাযোগ',
+        cta_start_trial: '১৪ দিনের ফ্রি ট্রায়াল শুরু করুন',
+        cta_login: 'লগইন',
+        dash_today_sales: 'আজকের বিক্রি',
+        dash_khata: 'বাকি খাতা',
+        dash_low_stock: 'লো স্টক অ্যালার্ট',
+        dash_online_orders: 'অনলাইন অর্ডার'
+      }
+    },
+    t: function(key) {
+      var pack = this.dict[this.lang] || this.dict.en;
+      return pack[key] || this.dict.en[key] || key;
+    },
+    setLang: function(lang) {
+      this.lang = this.dict[lang] ? lang : 'en';
+      if (window.SafeStorage) SafeStorage.setItem('sd_lang', this.lang);
+      if (window.Router) Router.resolve();
+    }
+  };
+
+  /**
+   * 3. ACCESSIBLE UI PRIMITIVES
+   */
+  window.UI = {
+    formatCurrency: function(n, sym) {
+      return Formatters.money(n, sym);
+    },
+
+    toast: function(msg, type) {
+      var container = document.getElementById('toast-container');
+      if (!container) return;
+      var t = document.createElement('div');
+      var styles = type === 'error'
+        ? 'bg-red-700 text-white border border-red-500'
+        : (type === 'success'
+            ? 'bg-brand-700 text-white border border-brand-500'
+            : 'bg-surface-900 text-white border border-surface-700');
+      t.setAttribute('role', 'status');
+      t.className = styles + ' text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 pointer-events-auto fade-in max-w-sm';
+      t.innerHTML = '<span>' + Formatters.esc(msg) + '</span>';
+      container.appendChild(t);
+      setTimeout(function() {
+        t.style.opacity = '0';
+        setTimeout(function() { if (t.parentNode) t.parentNode.removeChild(t); }, 220);
+      }, 3600);
+    },
+
+    showModal: function(contentHtml, maxWidthClass) {
+      var mc = document.getElementById('modal-container');
+      if (!mc) return;
+      var w = maxWidthClass || 'max-w-lg';
+      mc.innerHTML = '<div role="dialog" aria-modal="true" class="bg-white rounded-2xl shadow-2xl w-full ' + w + ' max-h-[90vh] overflow-y-auto fade-in border border-surface-200">' + contentHtml + '</div>';
+      mc.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    },
+
+    closeModal: function() {
+      var mc = document.getElementById('modal-container');
+      if (!mc) return;
+      mc.classList.add('hidden');
+      mc.innerHTML = '';
+    },
+
+    confirm: function(title, message, confirmText, onConfirm) {
+      window._sdPendingConfirm = onConfirm;
+      UI.showModal(
+        '<div class="p-6 space-y-4">' +
+          '<div class="flex items-start gap-3">' +
+            '<div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>' +
+            '<div><h3 class="text-sm font-bold text-slate-900">' + Formatters.esc(title) + '</h3>' +
+            '<p class="text-xs text-slate-600 mt-1 leading-relaxed">' + Formatters.esc(message) + '</p></div>' +
+          '</div>' +
+          '<div class="flex justify-end gap-2 pt-2">' +
+            '<button onclick="UI.closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-surface-100 rounded-xl">Cancel</button>' +
+            '<button onclick="var fn = window._sdPendingConfirm; UI.closeModal(); if(fn) fn();" class="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl">' + Formatters.esc(confirmText || 'Confirm') + '</button>' +
+          '</div>' +
+        '</div>',
+        'max-w-md'
+      );
+    },
+
+    skeletonCards: function(count) {
+      var out = '';
+      for (var i = 0; i < (count || 4); i++) {
+        out += '<div class="sd-card p-5 space-y-3"><div class="sd-skeleton h-3 w-24"></div><div class="sd-skeleton h-7 w-32"></div><div class="sd-skeleton h-3 w-20"></div></div>';
+      }
+      return out;
+    },
+
+    emptyState: function(iconName, title, subtitle, actionHtml) {
+      return '<div class="sd-card p-10 text-center flex flex-col items-center justify-center">' +
+        '<div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-700 flex items-center justify-center mb-3"><i data-lucide="' + Formatters.esc(iconName || 'inbox') + '" class="w-7 h-7"></i></div>' +
+        '<h4 class="text-sm font-bold text-slate-900">' + Formatters.esc(title) + '</h4>' +
+        '<p class="text-xs text-slate-500 mt-1 max-w-sm">' + Formatters.esc(subtitle) + '</p>' +
+        (actionHtml ? ('<div class="mt-4">' + actionHtml + '</div>') : '') +
+      '</div>';
+    },
+
+    statusPill: function(status) {
+      var s = String(status || '').toUpperCase();
+      var cls = 'bg-slate-100 text-slate-700 border-slate-200';
+      if (['ACTIVE', 'PAID', 'COMPLETED', 'CREDITED', 'RESOLVED', 'DELIVERED'].indexOf(s) !== -1) {
+        cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      } else if (['TRIAL', 'NEW', 'CONFIRMED', 'PREPARING', 'READY', 'DEMO', 'PENDING_VERIFICATION'].indexOf(s) !== -1) {
+        cls = 'bg-brand-50 text-brand-700 border-brand-200';
+      } else if (['PAST_DUE', 'PENDING_PAYMENT', 'PARTIAL', 'OPEN'].indexOf(s) !== -1) {
+        cls = 'bg-amber-50 text-amber-800 border-amber-200';
+      } else if (['CANCELLED', 'SUSPENDED', 'REJECTED', 'LOST', 'EXPIRED'].indexOf(s) !== -1) {
+        cls = 'bg-red-50 text-red-700 border-red-200';
+      }
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ' + cls + '">' + Formatters.esc(s) + '</span>';
+    },
+
+    render7DayChartSvg: function(days, sym) {
+      if (!days || !days.length) {
+        return '<p class="text-xs text-slate-400 py-8 text-center">No sales chart data yet.</p>';
+      }
+      var maxRev = Math.max.apply(null, days.map(function(d) { return Number(d.revenue) || 0; }));
+      if (maxRev <= 0) maxRev = 100;
+
+      var w = 420;
+      var h = 160;
+      var padB = 26;
+      var barW = 36;
+      var gap = (w - (days.length * barW)) / (days.length + 1);
+
+      var bars = days.map(function(d, idx) {
+        var rev = Number(d.revenue) || 0;
+        var barH = Math.max(4, Math.round((rev / maxRev) * (h - padB - 20)));
+        var x = Math.round(gap + idx * (barW + gap));
+        var y = h - padB - barH;
+        return '<g>' +
+          '<title>' + Formatters.esc(d.date + ': ' + Formatters.money(rev, sym) + ' (' + d.bills + ' bills)') + '</title>' +
+          '<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="6" fill="' + (rev > 0 ? '#0F766E' : '#E2E8F0') + '" />' +
+          '<text x="' + (x + barW / 2) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="10" font-weight="600" fill="#64748B">' + Formatters.esc(d.label) + '</text>' +
+        '</g>';
+      }).join('');
+
+      return '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-44" role="img" aria-label="7 day sales revenue bar chart">' +
+        '<line x1="8" y1="' + (h - padB) + '" x2="' + (w - 8) + '" y2="' + (h - padB) + '" stroke="#E2E8F0" stroke-width="1"/>' +
+        bars +
+      '</svg>';
+    }
+  };
+
+  /**
+   * 4. CUSTOM INLINE SVG VISUAL STORYTELLING & REALISTIC PRODUCT MOCKUPS
+   */
+  window.BrandSvg = {
+    heroProductMockup: function(sym, priceDisplay) {
+      var s = Formatters.esc(sym || '$');
+      var p = Formatters.esc(priceDisplay || (s + '5'));
+      return '<svg viewBox="0 0 640 460" class="w-full h-auto drop-shadow-xl" role="img" aria-label="ShopDigitize cloud retail operating system preview showing storefront, POS billing, and credit ledger">' +
+        '<defs>' +
+          '<linearGradient id="sdHeroGrad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+            '<stop offset="0%" stop-color="#0F766E"/>' +
+            '<stop offset="100%" stop-color="#134E4A"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        '<rect x="20" y="18" width="520" height="380" rx="20" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>' +
+        '<rect x="20" y="18" width="520" height="42" rx="20" fill="#0F172A"/>' +
+        '<rect x="20" y="42" width="520" height="18" fill="#0F172A"/>' +
+        '<circle cx="46" cy="39" r="5" fill="#F87171"/><circle cx="64" cy="39" r="5" fill="#FBBF24"/><circle cx="82" cy="39" r="5" fill="#34D399"/>' +
+        '<rect x="140" y="30" width="240" height="18" rx="9" fill="#1E293B"/>' +
+        '<text x="260" y="42" text-anchor="middle" font-size="9" font-family="monospace" fill="#94A3B8">shopdigitize.app/pos-terminal</text>' +
+        '<rect x="20" y="60" width="110" height="338" fill="#F8FAFC"/>' +
+        '<rect x="34" y="78" width="82" height="24" rx="7" fill="#CCFBF1"/>' +
+        '<text x="44" y="94" font-size="9.5" font-weight="700" fill="#0F766E">POS Billing</text>' +
+        '<text x="44" y="124" font-size="9.5" font-weight="600" fill="#475569">Storefront</text>' +
+        '<text x="44" y="148" font-size="9.5" font-weight="600" fill="#475569">Credit Ledger</text>' +
+        '<text x="44" y="172" font-size="9.5" font-weight="600" fill="#475569">Inventory</text>' +
+        '<text x="44" y="196" font-size="9.5" font-weight="600" fill="#475569">Suppliers</text>' +
+        '<rect x="34" y="340" width="82" height="42" rx="10" fill="url(#sdHeroGrad)"/>' +
+        '<text x="75" y="358" text-anchor="middle" font-size="8.5" font-weight="700" fill="#CCFBF1">0% COMMISSION</text>' +
+        '<text x="75" y="372" text-anchor="middle" font-size="10" font-weight="800" fill="#FFFFFF">Flat ' + p + '/mo</text>' +
+        '<rect x="148" y="78" width="118" height="62" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<text x="160" y="96" font-size="8" font-weight="700" fill="#64748B">LIVE POS &amp; ORDERS</text>' +
+        '<text x="160" y="118" font-size="15" font-weight="800" fill="#0F172A">' + s + '1,420.00</text>' +
+        '<text x="160" y="131" font-size="8" font-weight="600" fill="#0F766E">Sample Preview</text>' +
+        '<rect x="276" y="78" width="118" height="62" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<text x="288" y="96" font-size="8" font-weight="700" fill="#64748B">CREDIT / KHATA</text>' +
+        '<text x="288" y="118" font-size="15" font-weight="800" fill="#D97706">' + s + '310.00</text>' +
+        '<text x="288" y="131" font-size="8" font-weight="600" fill="#B45309">1-Tap Reminder</text>' +
+        '<rect x="404" y="78" width="118" height="62" rx="12" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<text x="416" y="96" font-size="8" font-weight="700" fill="#64748B">STOCK SYNC</text>' +
+        '<text x="416" y="118" font-size="15" font-weight="800" fill="#0F766E">Auto</text>' +
+        '<text x="416" y="131" font-size="8" font-weight="600" fill="#475569">Real-time Alerts</text>' +
+        '<rect x="148" y="156" width="214" height="170" rx="12" fill="#FFFFFF" stroke="#E2E8F0"/>' +
+        '<text x="162" y="176" font-size="9.5" font-weight="700" fill="#0F172A">Weekly Counter &amp; Web Sales</text>' +
+        '<rect x="166" y="255" width="20" height="52" rx="4" fill="#CCFBF1"/>' +
+        '<rect x="194" y="232" width="20" height="75" rx="4" fill="#5EEAD4"/>' +
+        '<rect x="222" y="242" width="20" height="65" rx="4" fill="#2DD4BF"/>' +
+        '<rect x="250" y="210" width="20" height="97" rx="4" fill="#0D9488"/>' +
+        '<rect x="278" y="220" width="20" height="87" rx="4" fill="#0F766E"/>' +
+        '<rect x="306" y="196" width="20" height="111" rx="4" fill="#115E59"/>' +
+        '<rect x="334" y="225" width="20" height="82" rx="4" fill="#14B8A6"/>' +
+        '<rect x="448" y="142" width="170" height="294" rx="26" fill="#0F172A" stroke="#334155" stroke-width="2"/>' +
+        '<rect x="458" y="156" width="150" height="266" rx="18" fill="#FFFFFF"/>' +
+        '<rect x="458" y="156" width="150" height="54" rx="18" fill="url(#sdHeroGrad)"/>' +
+        '<rect x="458" y="192" width="150" height="18" fill="#134E4A"/>' +
+        '<text x="472" y="180" font-size="10" font-weight="800" fill="#FFFFFF">Neighbourhood Store</text>' +
+        '<text x="472" y="195" font-size="7.5" fill="#CCFBF1">Direct WhatsApp Storefront</text>' +
+        '<rect x="468" y="220" width="62" height="72" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<rect x="476" y="228" width="46" height="32" rx="5" fill="#CCFBF1"/>' +
+        '<text x="474" y="272" font-size="7.5" font-weight="700" fill="#0F172A">Daily Staples</text>' +
+        '<text x="474" y="284" font-size="8" font-weight="800" fill="#0F766E">' + s + '4.50</text>' +
+        '<rect x="536" y="220" width="62" height="72" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<rect x="544" y="228" width="46" height="32" rx="5" fill="#FEF3C7"/>' +
+        '<text x="542" y="272" font-size="7.5" font-weight="700" fill="#0F172A">Fresh Pantry</text>' +
+        '<text x="542" y="284" font-size="8" font-weight="800" fill="#0F766E">' + s + '3.20</text>' +
+        '<rect x="468" y="302" width="130" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<text x="478" y="320" font-size="8" font-weight="700" fill="#0F172A">Thermal + WhatsApp Bill</text>' +
+        '<text x="478" y="334" font-size="7.5" fill="#64748B">58mm / 80mm Instant Print</text>' +
+        '<rect x="468" y="376" width="130" height="32" rx="10" fill="#16A34A"/>' +
+        '<text x="533" y="396" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">Order via WhatsApp →</text>' +
+      '</svg>';
+    },
+
+    posIllustration: function() {
+      return '<svg viewBox="0 0 360 220" class="w-full h-auto" role="img" aria-label="Thermal POS billing and WhatsApp receipt illustration">' +
+        '<rect x="16" y="16" width="328" height="188" rx="18" fill="#F0FDFA" stroke="#99F6E4"/>' +
+        '<rect x="38" y="38" width="160" height="144" rx="12" fill="#FFFFFF" stroke="#CBD5E1"/>' +
+        '<text x="54" y="60" font-size="10" font-weight="800" fill="#0F172A">COUNTER POS</text>' +
+        '<rect x="54" y="72" width="128" height="22" rx="6" fill="#F1F5F9"/>' +
+        '<rect x="54" y="102" width="58" height="32" rx="6" fill="#CCFBF1"/><rect x="122" y="102" width="60" height="32" rx="6" fill="#FEF3C7"/>' +
+        '<rect x="54" y="144" width="128" height="24" rx="7" fill="#0F766E"/>' +
+        '<text x="118" y="160" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">PRINT + WHATSAPP</text>' +
+        '<rect x="220" y="32" width="102" height="156" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-dasharray="4 3"/>' +
+        '<text x="271" y="54" text-anchor="middle" font-size="9" font-weight="800" fill="#0F172A">80mm RECEIPT</text>' +
+        '<line x1="234" y1="64" x2="308" y2="64" stroke="#CBD5E1" stroke-dasharray="2 2"/>' +
+        '<rect x="234" y="74" width="50" height="6" rx="3" fill="#CBD5E1"/><rect x="290" y="74" width="18" height="6" rx="3" fill="#0F766E"/>' +
+        '<rect x="234" y="90" width="44" height="6" rx="3" fill="#CBD5E1"/><rect x="290" y="90" width="18" height="6" rx="3" fill="#0F766E"/>' +
+        '<rect x="234" y="106" width="52" height="6" rx="3" fill="#CBD5E1"/><rect x="290" y="106" width="18" height="6" rx="3" fill="#0F766E"/>' +
+        '<line x1="234" y1="126" x2="308" y2="126" stroke="#CBD5E1" stroke-dasharray="2 2"/>' +
+        '<rect x="234" y="140" width="74" height="28" rx="6" fill="#DCFCE7"/>' +
+        '<text x="271" y="158" text-anchor="middle" font-size="8.5" font-weight="800" fill="#15803D">PAID · STOCK -3</text>' +
+      '</svg>';
+    },
+
+    khataIllustration: function() {
+      return '<svg viewBox="0 0 360 220" class="w-full h-auto" role="img" aria-label="Digital credit ledger and polite WhatsApp payment reminder illustration">' +
+        '<rect x="16" y="16" width="328" height="188" rx="18" fill="#FFFBEB" stroke="#FDE68A"/>' +
+        '<rect x="38" y="36" width="284" height="148" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>' +
+        '<text x="56" y="60" font-size="10" font-weight="800" fill="#0F172A">DIGITAL KHATA / CREDIT LEDGER</text>' +
+        '<rect x="56" y="74" width="248" height="36" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<circle cx="76" cy="92" r="10" fill="#CCFBF1"/><text x="94" y="90" font-size="9" font-weight="700" fill="#0F172A">Regular Account</text>' +
+        '<text x="94" y="102" font-size="8" fill="#64748B">Statement synced automatically</text>' +
+        '<rect x="228" y="82" width="66" height="20" rx="6" fill="#FEF3C7"/>' +
+        '<text x="261" y="95" text-anchor="middle" font-size="8.5" font-weight="800" fill="#B45309">Due Tracked</text>' +
+        '<rect x="56" y="124" width="120" height="40" rx="10" fill="#DCFCE7"/>' +
+        '<text x="116" y="148" text-anchor="middle" font-size="9" font-weight="800" fill="#15803D">1-Tap Polite Reminder</text>' +
+        '<rect x="184" y="124" width="120" height="40" rx="10" fill="#0F766E"/>' +
+        '<text x="244" y="148" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">Record Repayment</text>' +
+      '</svg>';
+    },
+
+    localStoreNetworkIsometric: function() {
+      return '<svg viewBox="0 0 560 250" class="w-full h-auto" role="img" aria-label="LocalStore hyperlocal agent network connecting neighbourhood shops, delivery agents, and households">' +
+        '<rect x="10" y="10" width="540" height="230" rx="20" fill="#F8FAFC" stroke="#E2E8F0"/>' +
+        '<path d="M162 125 L218 125" stroke="#0F766E" stroke-width="2.5" stroke-dasharray="5 4"/>' +
+        '<path d="M366 125 L415 80" stroke="#D97706" stroke-width="2.5" stroke-dasharray="5 4"/>' +
+        '<path d="M366 125 L415 170" stroke="#D97706" stroke-width="2.5" stroke-dasharray="5 4"/>' +
+        /* Node 1: Physical Shop */
+        '<rect x="28" y="65" width="134" height="120" rx="14" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.5"/>' +
+        '<rect x="42" y="80" width="106" height="24" rx="6" fill="#CCFBF1"/>' +
+        '<text x="95" y="96" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0F766E">PARTNER SHOP</text>' +
+        '<text x="95" y="124" text-anchor="middle" font-size="9" font-weight="700" fill="#0F172A">Live Inventory</text>' +
+        '<text x="95" y="140" text-anchor="middle" font-size="8" fill="#64748B">0% Commission</text>' +
+        '<text x="95" y="164" text-anchor="middle" font-size="8" font-weight="700" fill="#0F766E">ShopDigitize™ OS</text>' +
+        /* Node 2: LocalStore Agent (Widened for clean pill padding) */
+        '<rect x="218" y="55" width="148" height="140" rx="16" fill="#0F172A"/>' +
+        '<rect x="228" y="72" width="128" height="22" rx="6" fill="#10B981"/>' +
+        '<text x="292" y="86" text-anchor="middle" font-size="8.5" font-weight="800" fill="#052E16">LOCALSTORE™ AGENT</text>' +
+        '<text x="292" y="114" text-anchor="middle" font-size="9" font-weight="700" fill="#FFFFFF">Zero Inventory</text>' +
+        '<text x="292" y="130" text-anchor="middle" font-size="8" fill="#94A3B8">Imports items + adds margin</text>' +
+        '<text x="292" y="148" text-anchor="middle" font-size="8" fill="#94A3B8">Printable PDF Catalog</text>' +
+        '<rect x="232" y="162" width="120" height="20" rx="6" fill="#1E293B"/>' +
+        '<text x="292" y="175" text-anchor="middle" font-size="8" font-weight="700" fill="#FBBF24">Earns Margin + Bounty</text>' +
+        /* Node 3: Customers */
+        '<rect x="414" y="42" width="118" height="72" rx="12" fill="#FFFFFF" stroke="#D97706"/>' +
+        '<text x="473" y="68" text-anchor="middle" font-size="9" font-weight="800" fill="#0F172A">Colony Households</text>' +
+        '<text x="473" y="86" text-anchor="middle" font-size="8" fill="#64748B">WhatsApp Storefront</text>' +
+        '<text x="473" y="100" text-anchor="middle" font-size="8" font-weight="700" fill="#15803D">Hand-Delivered</text>' +
+        '<rect x="414" y="136" width="118" height="72" rx="12" fill="#FFFFFF" stroke="#0F766E"/>' +
+        '<text x="473" y="162" text-anchor="middle" font-size="9" font-weight="800" fill="#0F172A">New Shop Flywheel</text>' +
+        '<text x="473" y="180" text-anchor="middle" font-size="8" fill="#64748B">Agent onboards 3–5 shops</text>' +
+        '<text x="473" y="194" text-anchor="middle" font-size="8" font-weight="700" fill="#0F766E">Converts to Paid SaaS</text>' +
+      '</svg>';
+    }
+  };
+</script>
