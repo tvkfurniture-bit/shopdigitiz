@@ -1,0 +1,791 @@
+<!-- ==========================================================================
+     SHOPDIGITIZE™ — PUBLIC SAAS WEBSITE, PRICING CALCULATOR & ONBOARDING
+     File: UI_PublicSite.html
+     Version: 3.0.1
+     ========================================================================== -->
+<script>
+  window.PublicViews = {
+    getSelectedCountry: function() {
+      var saved = window.SafeStorage ? SafeStorage.getItem('sd_public_country') : null;
+      var def = (AppState.publicConfig && AppState.publicConfig.defaultCountry) || 'GLOBAL';
+      return saved || def || 'GLOBAL';
+    },
+
+    setSelectedCountry: function(code) {
+      if (window.SafeStorage) SafeStorage.setItem('sd_public_country', code);
+      Router.resolve();
+    },
+
+    getPricingPack: function(countryCode) {
+      var code = countryCode || PublicViews.getSelectedCountry();
+      var cfg = (AppState.publicConfig && AppState.publicConfig.countryPricing) || {};
+      var presetMap = (AppState.publicConfig && AppState.publicConfig.countryPresets) || {};
+      var pricing = cfg[code] || cfg.GLOBAL || { currencySymbol: '$', currencyCode: 'USD', merchantMonthly: 5, merchantAnnual: 50, agentMonthly: 7, agentAnnual: 70, trialDays: 14 };
+      var preset = presetMap[code] || presetMap.GLOBAL || { countryName: 'Global', dialCode: '+1', taxLabel: 'Tax' };
+      return { code: code, pricing: pricing, preset: preset };
+    },
+
+    wrapPublicShell: function(innerHtml, activeRoute) {
+      var pack = PublicViews.getPricingPack();
+      var cfg = AppState.publicConfig || {};
+      var social = cfg.socialLinks || {};
+      var baseUrl = AppState.canonicalUrl || '';
+      var agentPortalUrl = baseUrl ? (baseUrl + '?agent=1') : '?agent=1';
+
+      var navLinks = [
+        { route: '/', label: I18n.t('nav_home') },
+        { route: '/features', label: I18n.t('nav_features') },
+        { route: '/pricing', label: I18n.t('nav_pricing') },
+        { route: '/about', label: 'About' },
+        { route: '/contact', label: I18n.t('nav_contact') },
+        { route: '/faq', label: 'FAQ' }
+      ];
+
+      var desktopNav = navLinks.map(function(l) {
+        var active = activeRoute === l.route;
+        return '<button onclick="Router.navigate(\'' + l.route + '\')" class="px-3 py-2 rounded-lg text-xs font-semibold transition ' +
+          (active ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:text-slate-900 hover:bg-surface-100') + '">' +
+          Formatters.esc(l.label) + '</button>';
+      }).join('');
+
+      var mobileMenu = navLinks.map(function(l) {
+        return '<button onclick="PublicViews.toggleMobileMenu(false); Router.navigate(\'' + l.route + '\')" class="w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-surface-100">' +
+          Formatters.esc(l.label) + '</button>';
+      }).join('');
+
+      return '<div class="min-h-screen flex flex-col bg-surface-50">' +
+        /* PUBLIC HEADER */
+        '<header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-surface-200">' +
+          '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">' +
+            '<div class="flex items-center gap-2.5 cursor-pointer" onclick="Router.navigate(\'/\')">' +
+              '<div class="w-9 h-9 rounded-xl bg-brand-700 text-white font-display font-black text-lg flex items-center justify-center shadow-sm">S</div>' +
+              '<div>' +
+                '<span class="font-display font-extrabold text-base text-slate-900">ShopDigitize<span class="text-brand-600">™</span></span>' +
+                '<span class="hidden sm:block text-[10px] font-semibold text-slate-500 leading-none">Retail OS &amp; LocalStore™</span>' +
+              '</div>' +
+            '</div>' +
+
+            '<nav class="hidden lg:flex items-center gap-1">' + desktopNav +
+              '<a href="' + Formatters.esc(agentPortalUrl) + '" class="px-3 py-2 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition">' + Formatters.esc(I18n.t('nav_localstore')) + '</a>' +
+            '</nav>' +
+
+            '<div class="flex items-center gap-2">' +
+              '<select aria-label="Region and Currency" onchange="PublicViews.setSelectedCountry(this.value)" class="hidden sm:block text-xs font-semibold bg-surface-50 border border-surface-200 rounded-lg px-2 py-1.5 text-slate-700">' +
+                Formatters.countryOptionsHtml(pack.code) +
+              '</select>' +
+              '<select aria-label="Language" onchange="I18n.setLang(this.value)" class="hidden md:block text-xs font-semibold bg-surface-50 border border-surface-200 rounded-lg px-2 py-1.5 text-slate-700">' +
+                '<option value="en" ' + (I18n.lang === 'en' ? 'selected' : '') + '>EN</option>' +
+                '<option value="hi" ' + (I18n.lang === 'hi' ? 'selected' : '') + '>हिन्दी</option>' +
+                '<option value="mr" ' + (I18n.lang === 'mr' ? 'selected' : '') + '>मराठी</option>' +
+                '<option value="bn" ' + (I18n.lang === 'bn' ? 'selected' : '') + '>বাংলা</option>' +
+              '</select>' +
+              '<button onclick="Router.navigate(\'/login\')" class="hidden sm:inline-flex px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-surface-100 border border-surface-200 transition">' + Formatters.esc(I18n.t('cta_login')) + '</button>' +
+              '<button onclick="Router.navigate(\'/onboard\')" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-brand-700 hover:bg-brand-800 shadow-sm transition">' + Formatters.esc(I18n.t('cta_start_trial')) + '</button>' +
+              '<button onclick="PublicViews.toggleMobileMenu()" aria-label="Open menu" class="lg:hidden p-2 rounded-xl border border-surface-200 text-slate-700"><i data-lucide="menu" class="w-5 h-5"></i></button>' +
+            '</div>' +
+          '</div>' +
+
+          /* MOBILE DRAWER */
+          '<div id="public-mobile-drawer" class="hidden lg:hidden border-t border-surface-200 bg-white px-4 py-4 space-y-2 shadow-lg">' +
+            mobileMenu +
+            '<a href="' + Formatters.esc(agentPortalUrl) + '" class="block px-3 py-2.5 rounded-xl text-sm font-semibold text-emerald-700 hover:bg-emerald-50">LocalStore™ Agent Hub</a>' +
+            '<div class="pt-2 border-t border-surface-200 grid grid-cols-2 gap-2">' +
+              '<select onchange="PublicViews.setSelectedCountry(this.value)" class="text-xs font-semibold border border-surface-200 rounded-xl px-2.5 py-2">' + Formatters.countryOptionsHtml(pack.code) + '</select>' +
+              '<button onclick="PublicViews.toggleMobileMenu(false); Router.navigate(\'/login\')" class="text-xs font-bold border border-surface-200 rounded-xl py-2">' + Formatters.esc(I18n.t('cta_login')) + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</header>' +
+
+        /* BODY */
+        '<main class="flex-1">' + innerHtml + '</main>' +
+
+        /* FOOTER */
+        '<footer class="bg-surface-900 text-slate-300 border-t border-surface-800">' +
+          '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-xs">' +
+            '<div>' +
+              '<div class="flex items-center gap-2 text-white font-display font-extrabold text-base mb-3">' +
+                '<span class="w-7 h-7 rounded-lg bg-brand-600 flex items-center justify-center text-sm">S</span>' +
+                '<span>ShopDigitize™</span>' +
+              '</div>' +
+              '<p class="text-slate-400 leading-relaxed">A global cloud retail operating system and hyperlocal agent network for neighbourhood shops. 0% commission on sales.</p>' +
+              '<div class="flex items-center gap-2 mt-4">' +
+                '<a href="' + Formatters.esc(social.whatsapp || 'https://wa.me/') + '" target="_blank" rel="noopener" aria-label="WhatsApp" class="w-8 h-8 rounded-lg bg-surface-800 hover:bg-emerald-600 flex items-center justify-center text-white transition"><i data-lucide="message-circle" class="w-4 h-4"></i></a>' +
+                '<a href="' + Formatters.esc(social.facebook || 'https://facebook.com') + '" target="_blank" rel="noopener" aria-label="Facebook" class="w-8 h-8 rounded-lg bg-surface-800 hover:bg-blue-600 flex items-center justify-center text-white transition"><i data-lucide="share-2" class="w-4 h-4"></i></a>' +
+                '<a href="' + Formatters.esc(social.linkedin || 'https://linkedin.com') + '" target="_blank" rel="noopener" aria-label="LinkedIn" class="w-8 h-8 rounded-lg bg-surface-800 hover:bg-sky-600 flex items-center justify-center text-white transition"><i data-lucide="globe" class="w-4 h-4"></i></a>' +
+                '<a href="' + Formatters.esc(social.x || 'https://x.com') + '" target="_blank" rel="noopener" aria-label="X" class="w-8 h-8 rounded-lg bg-surface-800 hover:bg-slate-600 flex items-center justify-center text-white transition"><i data-lucide="at-sign" class="w-4 h-4"></i></a>' +
+              '</div>' +
+            '</div>' +
+
+            '<div>' +
+              '<h4 class="text-white font-bold uppercase tracking-wider text-[11px] mb-3">Platform</h4>' +
+              '<ul class="space-y-2">' +
+                '<li><button onclick="Router.navigate(\'/features\')" class="hover:text-white">Features &amp; Modules</button></li>' +
+                '<li><button onclick="Router.navigate(\'/pricing\')" class="hover:text-white">Global Pricing</button></li>' +
+                '<li><button onclick="Router.navigate(\'/onboard\')" class="hover:text-white">2-Minute Shop Setup</button></li>' +
+                '<li><a href="' + Formatters.esc(agentPortalUrl) + '" class="hover:text-white">LocalStore™ Agent Hub</a></li>' +
+              '</ul>' +
+            '</div>' +
+
+            '<div>' +
+              '<h4 class="text-white font-bold uppercase tracking-wider text-[11px] mb-3">Company &amp; Support</h4>' +
+              '<ul class="space-y-2">' +
+                '<li><button onclick="Router.navigate(\'/about\')" class="hover:text-white">About Us</button></li>' +
+                '<li><button onclick="Router.navigate(\'/contact\')" class="hover:text-white">Book a Live Demo</button></li>' +
+                '<li><button onclick="Router.navigate(\'/faq\')" class="hover:text-white">FAQs</button></li>' +
+                '<li><button onclick="PublicViews.openOrderTrackerModal()" class="hover:text-white">Track an Order</button></li>' +
+              '</ul>' +
+            '</div>' +
+
+            '<div>' +
+              '<h4 class="text-white font-bold uppercase tracking-wider text-[11px] mb-3">Legal</h4>' +
+              '<ul class="space-y-2">' +
+                '<li><button onclick="Router.navigate(\'/privacy\')" class="hover:text-white">Privacy Policy</button></li>' +
+                '<li><button onclick="Router.navigate(\'/terms\')" class="hover:text-white">Terms &amp; Conditions</button></li>' +
+              '</ul>' +
+              '<p class="text-[11px] text-slate-500 mt-4">Powered by Google Workspace Cloud Infrastructure.</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="border-t border-surface-800 py-4 px-4 text-center text-[11px] text-slate-500">' +
+            '© ' + new Date().getFullYear() + ' ShopDigitize™ &amp; LocalStore™. All rights reserved.' +
+          '</div>' +
+        '</footer>' +
+      '</div>';
+    },
+
+    toggleMobileMenu: function(force) {
+      var el = document.getElementById('public-mobile-drawer');
+      if (!el) return;
+      if (force === false) el.classList.add('hidden');
+      else el.classList.toggle('hidden');
+    },
+
+    renderHome: function() {
+      var pack = PublicViews.getPricingPack();
+      var sym = pack.pricing.currencySymbol || '$';
+      var mPrice = sym + pack.pricing.merchantMonthly;
+      var aPrice = sym + pack.pricing.agentMonthly;
+      var trialDays = pack.pricing.trialDays || 14;
+      var baseUrl = AppState.canonicalUrl || '';
+      var agentPortalUrl = baseUrl ? (baseUrl + '?agent=1') : '?agent=1';
+
+      var html = '' +
+        /* HERO SECTION */
+        '<section class="relative overflow-hidden bg-white border-b border-surface-200 sd-hero-grid">' +
+          '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">' +
+            '<div class="lg:col-span-6 space-y-6 fade-in">' +
+              '<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 border border-brand-200 text-brand-800 text-xs font-bold">' +
+                '<span class="w-2 h-2 rounded-full bg-brand-600"></span>' +
+                '<span>0% Commission Retail OS · Built for Global Neighbourhood Shops</span>' +
+              '</div>' +
+              '<h1 class="text-3xl sm:text-5xl font-display font-extrabold text-slate-900 leading-[1.1]">' +
+                'Run Your Entire Shop Online &amp; At The Counter for <span class="text-brand-700">' + Formatters.esc(mPrice) + '/mo</span>' +
+              '</h1>' +
+              '<p class="text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">' +
+                'Stop losing neighbourhood customers to 20%–30% commission apps. Get your own branded WhatsApp storefront, cloud POS with thermal receipts, digital credit (Khata) ledger, and live inventory in under 2 minutes.' +
+              '</p>' +
+              '<div class="flex flex-col sm:flex-row gap-3">' +
+                '<button onclick="Router.navigate(\'/onboard\')" class="px-6 py-3.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">' +
+                  '<span>Start ' + trialDays + '-Day Free Trial</span><i data-lucide="arrow-right" class="w-4 h-4"></i>' +
+                '</button>' +
+                '<button onclick="Router.navigate(\'/contact\')" class="px-6 py-3.5 rounded-xl bg-white hover:bg-surface-100 text-slate-800 font-bold text-sm border border-surface-300 flex items-center justify-center gap-2 transition">' +
+                  '<i data-lucide="calendar" class="w-4 h-4 text-brand-700"></i><span>Book 30-Sec Live Demo</span>' +
+                '</button>' +
+              '</div>' +
+              '<div class="grid grid-cols-3 gap-3 pt-2 text-xs">' +
+                '<div class="p-3 bg-surface-50 rounded-xl border border-surface-200"><strong class="block text-slate-900">0% Fees</strong><span class="text-slate-500">Keep 100% margin</span></div>' +
+                '<div class="p-3 bg-surface-50 rounded-xl border border-surface-200"><strong class="block text-slate-900">2-Min Setup</strong><span class="text-slate-500">Works on mobile</span></div>' +
+                '<div class="p-3 bg-surface-50 rounded-xl border border-surface-200"><strong class="block text-slate-900">Global Ready</strong><span class="text-slate-500">Any currency/phone</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="lg:col-span-6 fade-in">' +
+              BrandSvg.heroProductMockup(sym, mPrice) +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+
+        /* PROBLEM VS SOLUTION */
+        '<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">' +
+          '<div class="text-center max-w-2xl mx-auto mb-10">' +
+            '<span class="text-xs font-bold uppercase tracking-wider text-brand-700">Why Merchants Switch</span>' +
+            '<h2 class="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 mt-1">Built for Real Counter Workflows, Not Complexity</h2>' +
+          '</div>' +
+          '<div class="sd-card overflow-hidden">' +
+            '<div class="overflow-x-auto">' +
+              '<table class="w-full text-left text-xs sm:text-sm">' +
+                '<thead class="bg-surface-900 text-white">' +
+                  '<tr><th class="p-4 font-bold">Problem for Local Shops</th><th class="p-4 font-bold">ShopDigitize™ Solution</th></tr>' +
+                '</thead>' +
+                '<tbody class="divide-y divide-surface-200">' +
+                  '<tr><td class="p-4 font-semibold text-slate-700">Customers drifting to quick-commerce apps</td><td class="p-4 text-brand-800 font-medium">Branded storefront link shared on WhatsApp; customers order directly to you.</td></tr>' +
+                  '<tr class="bg-surface-50"><td class="p-4 font-semibold text-slate-700">15%–30% marketplace fees on every order</td><td class="p-4 text-brand-800 font-medium">Flat monthly plan (' + Formatters.esc(mPrice) + '/mo); 0% commission on every order.</td></tr>' +
+                  '<tr><td class="p-4 font-semibold text-slate-700">Slow paper bills at busy counters</td><td class="p-4 text-brand-800 font-medium">Cloud POS with 58mm/80mm thermal receipts &amp; paperless WhatsApp bills.</td></tr>' +
+                  '<tr class="bg-surface-50"><td class="p-4 font-semibold text-slate-700">Credit given in paper notebooks, hard to recover</td><td class="p-4 text-brand-800 font-medium">Digital Khata / Credit Ledger with statements &amp; polite one-tap WhatsApp reminders.</td></tr>' +
+                  '<tr><td class="p-4 font-semibold text-slate-700">Unknown stock &amp; slow-moving inventory</td><td class="p-4 text-brand-800 font-medium">Automatic stock deduction on every sale, supplier purchase restocking &amp; low-stock alerts.</td></tr>' +
+                '</tbody>' +
+              '</table>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+
+        /* VISUAL FEATURE SHOWCASE */
+        '<section class="bg-white border-y border-surface-200 py-14">' +
+          '<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">' +
+            '<div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">' +
+              '<div class="space-y-4">' +
+                '<span class="px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold uppercase">Counter POS + Storefront</span>' +
+                '<h3 class="text-2xl font-display font-extrabold text-slate-900">Fast Billing at the Counter, Direct Orders on WhatsApp</h3>' +
+                '<p class="text-sm text-slate-600 leading-relaxed">Scan or search items in seconds, accept Cash, UPI/Card, or Customer Credit, print 58mm/80mm thermal receipts, and convert incoming online storefront orders into bills with 1 click.</p>' +
+                '<ul class="text-xs text-slate-700 space-y-2">' +
+                  '<li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-brand-600"></i> Server-verified totals and automatic stock deduction</li>' +
+                  '<li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-brand-600"></i> Public order status tracker &amp; 1-tap Reorder Last Bill</li>' +
+                  '<li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-brand-600"></i> Staff permissions for Cashiers &amp; Inventory Managers</li>' +
+                '</ul>' +
+              '</div>' +
+              '<div>' + BrandSvg.posIllustration() + '</div>' +
+            '</div>' +
+
+            '<div class="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">' +
+              '<div class="order-2 lg:order-1">' + BrandSvg.khataIllustration() + '</div>' +
+              '<div class="order-1 lg:order-2 space-y-4">' +
+                '<span class="px-2.5 py-1 rounded-full bg-accent-50 text-accent-700 text-[11px] font-bold uppercase">Digital Credit / Khata</span>' +
+                '<h3 class="text-2xl font-display font-extrabold text-slate-900">Recover Customer Credit Politely &amp; Accurately</h3>' +
+                '<p class="text-sm text-slate-600 leading-relaxed">Track regular customer balances, record partial or full repayments, view full chronological statements, and send respectful pre-filled WhatsApp payment reminders in one tap.</p>' +
+              '</div>' +
+            '</div>' +
+
+            /* LOCALSTORE SECTION */
+            '<div class="sd-card p-6 sm:p-10 bg-surface-50">' +
+              '<div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">' +
+                '<div class="lg:col-span-5 space-y-4">' +
+                  '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold uppercase">Companion Network: LocalStore™</span>' +
+                  '<h3 class="text-2xl font-display font-extrabold text-slate-900">Zero-Inventory Agent Commerce</h3>' +
+                  '<p class="text-sm text-slate-600 leading-relaxed">Delivery riders, students, and community agents import products from nearby ShopDigitize™ shops, set their own margin, print A4 PDF catalogs, and hand-deliver in their neighbourhood—while earning bounties for onboarding new shops.</p>' +
+                  '<div class="flex flex-wrap gap-2">' +
+                    '<a href="' + Formatters.esc(agentPortalUrl) + '" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition">Launch Agent Hub (' + Formatters.esc(aPrice) + '/mo) →</a>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="lg:col-span-7">' + BrandSvg.localStoreNetworkIsometric() + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</section>' +
+
+        /* PRICING & SAVINGS PREVIEW */
+        PublicViews.renderPricingBlock() +
+
+        /* SAMPLE FEEDBACK PLACEHOLDER (HONESTY PRINCIPLE 9) */
+        '<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">' +
+          '<div class="text-center max-w-2xl mx-auto mb-6">' +
+            '<span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">Sample Feedback Placeholder</span>' +
+            '<h2 class="text-xl sm:text-2xl font-display font-extrabold text-slate-900 mt-3">Merchant Stories</h2>' +
+            '<p class="text-xs text-slate-500 mt-1">Sample placeholders shown below. Genuine verified merchant testimonials will be published here once pilot onboarding reviews are collected.</p>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 md:grid-cols-3 gap-5">' +
+            '<div class="sd-card p-5 border-dashed"><span class="text-[10px] font-bold uppercase text-amber-700">Sample Placeholder</span><p class="text-xs text-slate-600 mt-2 leading-relaxed">"Our regular neighbourhood customers now order weekly groceries directly on WhatsApp without paying extra marketplace fees."</p><p class="text-xs font-bold text-slate-800 mt-3">— Neighbourhood Grocery Store (Sample)</p></div>' +
+            '<div class="sd-card p-5 border-dashed"><span class="text-[10px] font-bold uppercase text-amber-700">Sample Placeholder</span><p class="text-xs text-slate-600 mt-2 leading-relaxed">"Counter billing and tracking monthly credit accounts in one screen saves us hours every evening."</p><p class="text-xs font-bold text-slate-800 mt-3">— Hardware &amp; General Store (Sample)</p></div>' +
+            '<div class="sd-card p-5 border-dashed"><span class="text-[10px] font-bold uppercase text-amber-700">Sample Placeholder</span><p class="text-xs text-slate-600 mt-2 leading-relaxed">"LocalStore™ lets me list items from three nearby stores and deliver to apartments in my block with zero stock investment."</p><p class="text-xs font-bold text-slate-800 mt-3">— LocalStore™ Community Agent (Sample)</p></div>' +
+          '</div>' +
+        '</section>' +
+
+        /* FAQ PREVIEW + FINAL CTA */
+        '<section class="bg-brand-900 text-white py-14">' +
+          '<div class="max-w-4xl mx-auto px-4 text-center space-y-5">' +
+            '<h2 class="text-2xl sm:text-4xl font-display font-extrabold">Ready to Digitize Your Store in 2 Minutes?</h2>' +
+            '<p class="text-sm text-brand-100 max-w-xl mx-auto">Start your ' + trialDays + '-day free trial today with zero commission and full control of your customer relationships.</p>' +
+            '<div class="flex flex-col sm:flex-row justify-center gap-3 pt-2">' +
+              '<button onclick="Router.navigate(\'/onboard\')" class="px-6 py-3.5 rounded-xl bg-white text-brand-900 font-extrabold text-sm shadow-lg hover:bg-brand-50 transition">Create Free Trial Store</button>' +
+              '<button onclick="PublicViews.openOrderTrackerModal()" class="px-6 py-3.5 rounded-xl bg-brand-800 text-white font-bold text-sm border border-brand-700 hover:bg-brand-700 transition">Track an Existing Order</button>' +
+            '</div>' +
+          '</div>' +
+        '</section>';
+
+      return PublicViews.wrapPublicShell(html, '/');
+    },
+
+    renderPricingBlock: function() {
+      var pack = PublicViews.getPricingPack();
+      var p = pack.pricing;
+      var sym = p.currencySymbol || '$';
+      var trialDays = p.trialDays || 14;
+      var baseUrl = AppState.canonicalUrl || '';
+      var agentPortalUrl = baseUrl ? (baseUrl + '?agent=1') : '?agent=1';
+
+      return '<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">' +
+        '<div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">' +
+          '<div>' +
+            '<span class="text-xs font-bold uppercase tracking-wider text-brand-700">Transparent Global Pricing</span>' +
+            '<h2 class="text-2xl sm:text-3xl font-display font-extrabold text-slate-900 mt-1">Flat Monthly Subscription — 0% Sales Commission</h2>' +
+          '</div>' +
+          '<div class="flex items-center gap-2">' +
+            '<label for="pricing-country-sel" class="text-xs font-semibold text-slate-600">Region:</label>' +
+            '<select id="pricing-country-sel" onchange="PublicViews.setSelectedCountry(this.value)" class="text-xs font-bold bg-white border border-surface-300 rounded-xl px-3 py-2">' +
+              Formatters.countryOptionsHtml(pack.code) +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">' +
+          '<div class="sd-card p-6 border-2 border-brand-600 flex flex-col justify-between">' +
+            '<div>' +
+              '<span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-brand-50 text-brand-700">Most Popular · Merchants</span>' +
+              '<h3 class="text-lg font-display font-extrabold text-slate-900 mt-3">ShopDigitize™ Store OS</h3>' +
+              '<div class="mt-3 flex items-baseline gap-1.5">' +
+                '<span class="text-3xl font-display font-black text-slate-900 num-tabular">' + Formatters.esc(sym + p.merchantMonthly) + '</span>' +
+                '<span class="text-xs text-slate-500">/ month (or ' + Formatters.esc(sym + p.merchantAnnual) + '/yr)</span>' +
+              '</div>' +
+              '<ul class="mt-5 space-y-2.5 text-xs text-slate-600">' +
+                '<li>✓ Branded Online Storefront + WhatsApp Checkout</li>' +
+                '<li>✓ Cloud POS + 58mm/80mm Thermal Receipts</li>' +
+                '<li>✓ Digital Khata / Credit Ledger &amp; Reminders</li>' +
+                '<li>✓ Live Inventory, Suppliers &amp; Staff Permissions</li>' +
+                '<li>✓ ' + trialDays + '-Day Free Trial · 0% Commission</li>' +
+              '</ul>' +
+            '</div>' +
+            '<button onclick="Router.navigate(\'/onboard\')" class="mt-6 w-full py-3 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition">Start ' + trialDays + '-Day Free Trial</button>' +
+          '</div>' +
+
+          '<div class="sd-card p-6 flex flex-col justify-between">' +
+            '<div>' +
+              '<span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">Agents &amp; Riders</span>' +
+              '<h3 class="text-lg font-display font-extrabold text-slate-900 mt-3">LocalStore™ Agent Plan</h3>' +
+              '<div class="mt-3 flex items-baseline gap-1.5">' +
+                '<span class="text-3xl font-display font-black text-slate-900 num-tabular">' + Formatters.esc(sym + p.agentMonthly) + '</span>' +
+                '<span class="text-xs text-slate-500">/ month (or ' + Formatters.esc(sym + p.agentAnnual) + '/yr)</span>' +
+              '</div>' +
+              '<ul class="mt-5 space-y-2.5 text-xs text-slate-600">' +
+                '<li>✓ Personal Store Link &amp; Margin Control</li>' +
+                '<li>✓ Import Items from Local Partner Shops</li>' +
+                '<li>✓ Printable A4 PDF Colony Catalog</li>' +
+                '<li>✓ Merchant Onboarding Bounty (' + Formatters.esc(sym + p.agentBounty) + '/shop)</li>' +
+                '<li>✓ ' + trialDays + '-Day Free Trial</li>' +
+              '</ul>' +
+            '</div>' +
+            '<a href="' + Formatters.esc(agentPortalUrl) + '" class="mt-6 block text-center w-full py-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition">Launch Agent Hub</a>' +
+          '</div>' +
+
+          /* DETERMINISTIC SAVINGS CALCULATOR */
+          '<div class="sd-card p-6 bg-surface-50 flex flex-col justify-between">' +
+            '<div>' +
+              '<span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Commission Calculator</span>' +
+              '<h3 class="text-lg font-display font-extrabold text-slate-900 mt-3">Compare vs. 20% App Fees</h3>' +
+              '<p class="text-xs text-slate-500 mt-1">Enter your estimated monthly online orders value:</p>' +
+              '<div class="mt-4">' +
+                '<label class="block text-[11px] font-bold text-slate-700 mb-1">Monthly Online Sales (' + Formatters.esc(sym) + ')</label>' +
+                '<input id="calc-monthly-sales" type="number" min="0" value="' + (pack.code === 'IN' ? '30000' : '1000') + '" oninput="PublicViews.recalcSavings()" class="sd-input font-bold num-tabular">' +
+              '</div>' +
+              '<div class="mt-4 p-3.5 bg-white rounded-xl border border-surface-200 space-y-1.5 text-xs">' +
+                '<div class="flex justify-between"><span class="text-slate-500">20% Marketplace Fee:</span><strong id="calc-app-fee" class="text-red-600 num-tabular">—</strong></div>' +
+                '<div class="flex justify-between"><span class="text-slate-500">ShopDigitize™ Flat Fee:</span><strong id="calc-sd-fee" class="text-slate-900 num-tabular">' + Formatters.esc(sym + p.merchantMonthly) + '</strong></div>' +
+                '<div class="flex justify-between pt-1.5 border-t border-surface-200 font-extrabold text-brand-700"><span>Net Monthly Savings:</span><span id="calc-savings" class="num-tabular">—</span></div>' +
+              '</div>' +
+            '</div>' +
+            '<p class="text-[10px] text-slate-400 mt-3">Deterministic formula: (Monthly Sales × 20%) − Monthly Flat Subscription.</p>' +
+          '</div>' +
+        '</div>' +
+      '</section>';
+    },
+
+    recalcSavings: function() {
+      var input = document.getElementById('calc-monthly-sales');
+      if (!input) return;
+      var pack = PublicViews.getPricingPack();
+      var sym = pack.pricing.currencySymbol || '$';
+      var flat = Number(pack.pricing.merchantMonthly) || 0;
+      var sales = Math.max(0, Number(input.value) || 0);
+      var appFee = sales * 0.20;
+      var net = appFee - flat;
+      var f1 = document.getElementById('calc-app-fee');
+      var f2 = document.getElementById('calc-savings');
+      if (f1) f1.textContent = Formatters.money(appFee, sym);
+      if (f2) f2.textContent = (net >= 0 ? '+' : '') + Formatters.money(net, sym);
+    },
+
+    renderFeatures: function() {
+      var html = '<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10 fade-in">' +
+        '<div class="max-w-2xl">' +
+          '<h1 class="text-3xl font-display font-extrabold text-slate-900">Complete Retail Operating System</h1>' +
+          '<p class="text-sm text-slate-600 mt-2">Every live module and transparent product roadmap status.</p>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">' +
+          PublicViews.featureCard('shopping-bag', 'Branded Storefront', 'Shareable storefront URL with real-time prices/stock, search, order tracker, reorder lookup, and direct WhatsApp checkout.') +
+          PublicViews.featureCard('receipt', 'Cloud POS & Thermal Print', 'Fast item lookup, Cash/UPI/Card/Credit split, 58mm/80mm thermal receipts, and WhatsApp digital receipts.') +
+          PublicViews.featureCard('book-open', 'Digital Khata / Credit Ledger', 'Customer credit balances, chronological statements, repayments, and one-tap polite WhatsApp reminders.') +
+          PublicViews.featureCard('boxes', 'Inventory & Suppliers', 'Auto-deduction on sale, stock adjustments with audit log, low-stock/slow-moving alerts, and Supplier purchase entry.') +
+          PublicViews.featureCard('users', 'Staff Accounts & RBAC', 'Assign Cashiers and Inventory Managers with server-enforced permission controls.') +
+          PublicViews.featureCard('network', 'LocalStore™ Agent Hub', 'Zero-inventory agents import local shop items with margin control and generate printable A4 PDF catalogs.') +
+        '</div>' +
+      '</section>';
+      return PublicViews.wrapPublicShell(html, '/features');
+    },
+
+    featureCard: function(icon, title, desc) {
+      return '<div class="sd-card p-6 sd-card-hover">' +
+        '<div class="w-10 h-10 rounded-xl bg-brand-50 text-brand-700 flex items-center justify-center mb-3"><i data-lucide="' + icon + '" class="w-5 h-5"></i></div>' +
+        '<h3 class="text-sm font-bold text-slate-900">' + Formatters.esc(title) + '</h3>' +
+        '<p class="text-xs text-slate-600 mt-1.5 leading-relaxed">' + Formatters.esc(desc) + '</p>' +
+      '</div>';
+    },
+
+    renderPricingPage: function() {
+      var html = PublicViews.renderPricingBlock() + PublicViews.renderFaqBlock();
+      return PublicViews.wrapPublicShell(html, '/pricing');
+    },
+
+    renderAbout: function() {
+      var html = '<section class="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-6 fade-in">' +
+        '<div class="sd-card p-6 sm:p-10 space-y-4">' +
+          '<span class="text-xs font-bold uppercase text-brand-700">About ShopDigitize™ &amp; LocalStore™</span>' +
+          '<h1 class="text-2xl sm:text-3xl font-display font-extrabold text-slate-900">Empowering Neighbourhood Retailers Globally</h1>' +
+          '<p class="text-sm text-slate-600 leading-relaxed">Neighbourhood shops are the backbone of local communities—from kirana and grocery stores in Mumbai to corner convenience, hardware, and stationery stores worldwide. High marketplace commissions shouldn’t force local retailers out of their own customer relationships.</p>' +
+          '<p class="text-sm text-slate-600 leading-relaxed">ShopDigitize™ provides a flat-fee digital operating system built on reliable Google Cloud Workspace infrastructure so per-shop server overhead stays near zero and pricing stays radically affordable.</p>' +
+          '<p class="text-sm text-slate-600 leading-relaxed">Currently executing field validation in our pilot territory (Andheri, Thane &amp; Mumbai) while architected for multi-currency global deployment.</p>' +
+        '</div>' +
+      '</section>';
+      return PublicViews.wrapPublicShell(html, '/about');
+    },
+
+    renderContact: function() {
+      var pack = PublicViews.getPricingPack();
+      var html = '<section class="max-w-4xl mx-auto px-4 sm:px-6 py-12 fade-in">' +
+        '<div class="sd-card p-6 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-8">' +
+          '<div class="md:col-span-5 space-y-4">' +
+            '<span class="text-xs font-bold uppercase text-brand-700">Live 30-Second Demo</span>' +
+            '<h1 class="text-2xl font-display font-extrabold text-slate-900">See Your Shop Live Today</h1>' +
+            '<p class="text-xs text-slate-600 leading-relaxed">Request a live demonstration on your own phone with your real shop name, or message us directly.</p>' +
+            '<div class="p-4 bg-surface-50 rounded-xl border border-surface-200 text-xs space-y-2">' +
+              '<p><strong>Pilot Territory:</strong> Andheri, Thane &amp; Mumbai (Global Cloud Access Available)</p>' +
+              '<p><strong>Trial Period:</strong> 14 Days Free, 0% Commission</p>' +
+            '</div>' +
+          '</div>' +
+          '<form onsubmit="PublicViews.submitContactForm(event)" class="md:col-span-7 space-y-3 text-xs">' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+              '<div><label class="block font-bold text-slate-700 mb-1">Shop / Business Name *</label><input id="ct-shop" required class="sd-input" placeholder="e.g. City Corner Mart"></div>' +
+              '<div><label class="block font-bold text-slate-700 mb-1">Your Name *</label><input id="ct-owner" required class="sd-input" placeholder="Full Name"></div>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
+              '<div><label class="block font-bold text-slate-700 mb-1">Dial Code</label><select id="ct-dial" class="sd-input">' + Formatters.dialCodeOptionsHtml(pack.preset.dialCode) + '</select></div>' +
+              '<div class="sm:col-span-2"><label class="block font-bold text-slate-700 mb-1">WhatsApp / Phone *</label><input id="ct-phone" type="tel" required class="sd-input" placeholder="Phone number"></div>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+              '<div><label class="block font-bold text-slate-700 mb-1">Email (optional)</label><input id="ct-email" type="email" class="sd-input" placeholder="you@shop.com"></div>' +
+              '<div><label class="block font-bold text-slate-700 mb-1">City / Locality</label><input id="ct-city" class="sd-input" placeholder="City"></div>' +
+            '</div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Preferred Demo Date/Time (optional)</label><input id="ct-demo-date" type="datetime-local" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Notes / Questions</label><textarea id="ct-notes" rows="2" class="sd-input" placeholder="Tell us about your store..."></textarea></div>' +
+            '<button id="ct-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold shadow-sm transition">Request Live Demo →</button>' +
+          '</form>' +
+        '</div>' +
+      '</section>';
+      return PublicViews.wrapPublicShell(html, '/contact');
+    },
+
+    submitContactForm: async function(e) {
+      e.preventDefault();
+      var btn = document.getElementById('ct-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+      try {
+        var pack = PublicViews.getPricingPack();
+        await Api.call('submitPublicContactLead', {
+          shopName: document.getElementById('ct-shop').value.trim(),
+          ownerName: document.getElementById('ct-owner').value.trim(),
+          dialCode: document.getElementById('ct-dial').value,
+          phone: document.getElementById('ct-phone').value.trim(),
+          email: document.getElementById('ct-email').value.trim(),
+          city: document.getElementById('ct-city').value.trim(),
+          countryCode: pack.code,
+          preferredDemoDate: document.getElementById('ct-demo-date').value,
+          notes: document.getElementById('ct-notes').value.trim()
+        });
+        UI.toast('Demo request received! We will contact you shortly.', 'success');
+        e.target.reset();
+      } catch (err) {
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Request Live Demo →';
+      }
+    },
+
+    renderFaqBlock: function() {
+      var faqs = [
+        ['Do you charge any commission per online order?', 'No. ShopDigitize™ charges a flat monthly subscription with 0% commission on your orders.'],
+        ['Can I use this outside India with my local currency?', 'Yes. During onboarding you select your country, international dialing code, currency symbol, timezone, and tax label (GST, VAT, Sales Tax, etc.).'],
+        ['How do subscription renewals work right now?', 'After your 14-day free trial, fees are paid via UPI (India) or Bank Transfer / Payment Link and verified by the platform admin upon submitting your payment reference.'],
+        ['Do I need special thermal printer hardware?', 'No—thermal printing is optional. You can share digital receipts directly on WhatsApp or print on any standard 58mm or 80mm thermal printer.']
+      ];
+      return '<section class="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-3">' +
+        '<h2 class="text-2xl font-display font-extrabold text-slate-900 mb-4">Frequently Asked Questions</h2>' +
+        faqs.map(function(f) {
+          return '<details class="sd-card p-4"><summary class="flex items-center justify-between text-xs sm:text-sm font-bold text-slate-900">' +
+            Formatters.esc(f[0]) + '<i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 sd-chevron transition"></i></summary>' +
+            '<p class="text-xs text-slate-600 mt-3 leading-relaxed">' + Formatters.esc(f[1]) + '</p></details>';
+        }).join('') +
+      '</section>';
+    },
+
+    renderFaqPage: function() {
+      return PublicViews.wrapPublicShell(PublicViews.renderFaqBlock(), '/faq');
+    },
+
+    renderLegalPage: function(type) {
+      var isPrivacy = type === 'privacy';
+      var title = isPrivacy ? 'Privacy Policy' : 'Terms & Conditions';
+      var body = isPrivacy
+        ? '<p>ShopDigitize™ collects only the business, contact, product, billing, and credit ledger records entered by merchants, agents, and customers to operate the retail platform.</p>' +
+          '<p>Tenant isolation is enforced server-side so each shop accesses only its own records. Passwords/PINs are stored using salted cryptographic digests and never in plaintext.</p>' +
+          '<p><em>Note: This legal notice is a standard operational draft scheduled for counsel review prior to wide commercial rollout.</em></p>'
+        : '<p>ShopDigitize™ provides cloud software for storefronts, POS billing, inventory, and customer credit ledgers. Merchants and LocalStore™ agents remain independent sellers responsible for product pricing, stock accuracy, taxes, and fulfillment.</p>' +
+          '<p>Subscriptions include a 14-day trial followed by flat monthly fees with zero per-order commission. Subscriptions overdue past the grace period may be suspended until renewed.</p>' +
+          '<p><em>Note: These terms are scheduled for legal counsel review prior to wide commercial rollout.</em></p>';
+
+      var html = '<section class="max-w-3xl mx-auto px-4 sm:px-6 py-12 fade-in">' +
+        '<div class="sd-card p-6 sm:p-10 space-y-4">' +
+          '<h1 class="text-2xl font-display font-extrabold text-slate-900">' + title + '</h1>' +
+          '<div class="text-xs sm:text-sm text-slate-600 space-y-3 leading-relaxed">' + body + '</div>' +
+        '</div>' +
+      '</section>';
+      return PublicViews.wrapPublicShell(html, '/' + type);
+    },
+
+    openOrderTrackerModal: function(prefillRef) {
+      UI.showModal(
+        '<div class="p-6 space-y-4">' +
+          '<div class="flex items-center justify-between border-b border-surface-200 pb-3">' +
+            '<h3 class="text-sm font-bold text-slate-900">Track Your Order</h3>' +
+            '<button onclick="UI.closeModal()" class="text-slate-400 hover:text-slate-700">✕</button>' +
+          '</div>' +
+          '<form onsubmit="PublicViews.submitOrderTrack(event)" class="space-y-3 text-xs">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Order Reference *</label><input id="trk-ref" required value="' + Formatters.esc(prefillRef || '') + '" placeholder="e.g. ORD-48291" class="sd-input uppercase font-mono"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Contact Phone Number *</label><input id="trk-phone" required type="tel" placeholder="Phone used on order" class="sd-input"></div>' +
+            '<button type="submit" class="w-full py-2.5 rounded-xl bg-brand-700 text-white font-bold">Check Status →</button>' +
+          '</form>' +
+          '<div id="trk-result" class="text-xs"></div>' +
+        '</div>'
+      );
+    },
+
+    submitOrderTrack: async function(e) {
+      e.preventDefault();
+      var box = document.getElementById('trk-result');
+      box.innerHTML = '<p class="text-slate-500">Checking order...</p>';
+      try {
+        var d = await Api.call('trackPublicOrder', document.getElementById('trk-ref').value.trim(), document.getElementById('trk-phone').value.trim());
+        box.innerHTML = '<div class="p-3.5 bg-surface-50 rounded-xl border border-surface-200 space-y-2">' +
+          '<div class="flex items-center justify-between"><strong>' + Formatters.esc(d.shopName) + '</strong>' + UI.statusPill(d.status) + '</div>' +
+          '<p class="text-slate-500">Ref: <span class="font-mono font-bold">' + Formatters.esc(d.orderRef) + '</span> · Total: <strong>' + Formatters.money(d.totalEstimated, d.currencySymbol) + '</strong></p>' +
+          '<div class="divide-y divide-surface-200 pt-1">' +
+            d.items.map(function(it) {
+              return '<div class="py-1 flex justify-between"><span>' + Formatters.esc(it.productName) + ' × ' + it.quantity + '</span><span>' + Formatters.money(it.lineTotal, d.currencySymbol) + '</span></div>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+      } catch (err) {
+        box.innerHTML = '<p class="text-red-600 font-semibold">' + Formatters.esc(err.message) + '</p>';
+      }
+    },
+
+    /* ========================================================================
+       LOGIN & 2-MINUTE GLOBAL ONBOARDING WIZARD
+       ======================================================================== */
+
+    renderLogin: function() {
+      var pack = PublicViews.getPricingPack();
+      var html = '<div class="min-h-[75vh] flex items-center justify-center p-4 fade-in">' +
+        '<div class="max-w-sm w-full sd-card p-7">' +
+          '<div class="text-center mb-6">' +
+            '<div class="w-12 h-12 rounded-2xl bg-brand-700 text-white font-display font-black text-2xl flex items-center justify-center mx-auto mb-3 shadow-sm">S</div>' +
+            '<h1 class="text-xl font-display font-extrabold text-slate-900">Sign In to ShopDigitize™</h1>' +
+            '<p class="text-xs text-slate-500 mt-1">Merchants, Staff, Sales &amp; Platform Admin</p>' +
+          '</div>' +
+          '<form onsubmit="PublicViews.handleLogin(event)" class="space-y-4 text-xs">' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">Country Dial Code &amp; Phone *</label>' +
+              '<div class="grid grid-cols-3 gap-2">' +
+                '<select id="login-dial" class="sd-input">' + Formatters.dialCodeOptionsHtml(pack.preset.dialCode) + '</select>' +
+                '<input id="login-phone" type="tel" required placeholder="Phone number" class="sd-input col-span-2 font-semibold">' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block font-bold text-slate-700 mb-1">Security PIN (4–6 digits) *</label>' +
+              '<input id="login-pin" type="password" required maxlength="6" placeholder="••••" class="sd-input text-center tracking-widest text-base font-bold">' +
+            '</div>' +
+            '<button id="btn-login-submit" type="submit" class="w-full py-3 rounded-xl bg-surface-900 hover:bg-black text-white font-bold shadow-sm transition">Unlock Terminal →</button>' +
+          '</form>' +
+          '<div class="mt-6 pt-5 border-t border-surface-200 text-center space-y-2">' +
+            '<button onclick="Router.navigate(\'/onboard\')" class="text-xs font-bold text-brand-700 hover:underline block w-full">New Shop? Start 14-Day Free Trial →</button>' +
+            '<button onclick="Router.navigate(\'/\')" class="text-[11px] text-slate-500 hover:text-slate-800">← Back to Website</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+      return PublicViews.wrapPublicShell(html, '/login');
+    },
+
+    handleLogin: async function(e) {
+      e.preventDefault();
+      var btn = document.getElementById('btn-login-submit');
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+      try {
+        var dial = document.getElementById('login-dial').value;
+        var phone = document.getElementById('login-phone').value.trim();
+        var pin = document.getElementById('login-pin').value.trim();
+        var data = await Api.call('loginUser', phone, pin, dial);
+        App.saveAuthSession(data);
+        UI.toast('Welcome back, ' + data.user.fullName + '!', 'success');
+        Router.navigate(data.user.role === 'SUPER_ADMIN' ? '/superadmin' : '/dashboard');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'Unlock Terminal →';
+      }
+    },
+
+    wizardStep: 1,
+    wizardData: {},
+
+    renderOnboard: function() {
+      var hashRef = '';
+      var qIdx = window.location.hash.indexOf('ref=');
+      if (qIdx !== -1) hashRef = decodeURIComponent(window.location.hash.slice(qIdx + 4).split('&')[0]);
+      if (hashRef && !PublicViews.wizardData.referredByCode) PublicViews.wizardData.referredByCode = hashRef;
+
+      var html = '<div class="min-h-[80vh] flex items-center justify-center p-4 fade-in">' +
+        '<div class="max-w-lg w-full sd-card p-6 sm:p-8">' +
+          '<div class="flex items-center justify-between border-b border-surface-200 pb-4 mb-5">' +
+            '<div>' +
+              '<h1 class="text-lg font-display font-extrabold text-slate-900">2-Minute Global Shop Setup</h1>' +
+              '<p class="text-xs text-slate-500">Step <span id="wiz-step-num">1</span> of 4 · 14-Day Free Trial</p>' +
+            '</div>' +
+            '<span class="px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold">0% Fees</span>' +
+          '</div>' +
+          '<form id="wizard-form" onsubmit="PublicViews.wizardNext(event)">' +
+            '<div id="wizard-step-content" class="space-y-4 text-xs"></div>' +
+            '<div class="mt-6 pt-4 border-t border-surface-200 flex items-center justify-between">' +
+              '<button type="button" id="wiz-prev" onclick="PublicViews.wizardPrev()" class="hidden px-4 py-2 text-xs font-bold text-slate-600 hover:bg-surface-100 rounded-xl">← Back</button>' +
+              '<button type="submit" id="wiz-next" class="ml-auto px-6 py-2.5 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">Continue →</button>' +
+            '</div>' +
+          '</form>' +
+        '</div>' +
+      '</div>';
+
+      setTimeout(function() { PublicViews.loadWizardStep(PublicViews.wizardStep || 1); }, 0);
+      return PublicViews.wrapPublicShell(html, '/onboard');
+    },
+
+    loadWizardStep: function(step) {
+      PublicViews.wizardStep = step;
+      var numEl = document.getElementById('wiz-step-num');
+      var c = document.getElementById('wizard-step-content');
+      var prev = document.getElementById('wiz-prev');
+      var next = document.getElementById('wiz-next');
+      if (!c) return;
+      if (numEl) numEl.textContent = step;
+
+      var d = PublicViews.wizardData;
+      var defCountry = d.countryCode || PublicViews.getSelectedCountry();
+
+      if (step === 1) {
+        if (prev) prev.classList.add('hidden');
+        if (next) next.textContent = 'Continue →';
+        c.innerHTML = '' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Country / Region (Sets Currency &amp; Tax Label) *</label><select id="wiz-country" class="sd-input">' + Formatters.countryOptionsHtml(defCountry) + '</select></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Shop / Store Name *</label><input id="wiz-shopname" required value="' + Formatters.esc(d.shopName || '') + '" placeholder="e.g. Green Valley Mart" class="sd-input"></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Owner Full Name *</label><input id="wiz-ownername" required value="' + Formatters.esc(d.ownerName || '') + '" placeholder="Full Name" class="sd-input"></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Business Category</label><select id="wiz-type" class="sd-input"><option>Kirana &amp; Grocery</option><option>General &amp; Convenience Store</option><option>Hardware &amp; Electrical</option><option>Pharmacy &amp; Wellness</option><option>Stationery &amp; Books</option></select></div>';
+      } else if (step === 2) {
+        if (prev) prev.classList.remove('hidden');
+        if (next) next.textContent = 'Continue →';
+        c.innerHTML = '' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Neighbourhood / Locality *</label><input id="wiz-locality" required value="' + Formatters.esc(d.locality || '') + '" placeholder="e.g. Andheri West / Downtown" class="sd-input"></div>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">City *</label><input id="wiz-city" required value="' + Formatters.esc(d.city || '') + '" placeholder="City" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Postal / ZIP / PIN Code</label><input id="wiz-pincode" value="' + Formatters.esc(d.pinCode || '') + '" placeholder="Code" class="sd-input"></div>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Street Address (Shown on Receipts)</label><input id="wiz-address" value="' + Formatters.esc(d.address || '') + '" placeholder="Shop No, Street" class="sd-input"></div>';
+      } else if (step === 3) {
+        if (prev) prev.classList.remove('hidden');
+        if (next) next.textContent = 'Continue →';
+        var preset = ((AppState.publicConfig && AppState.publicConfig.countryPresets) || {})[d.countryCode || 'GLOBAL'] || { dialCode: '+1' };
+        var activeDial = d.dialCode || preset.dialCode || '+1';
+        c.innerHTML = '' +
+          '<div><label class="block font-bold text-slate-700 mb-1">WhatsApp Mobile Number (Used for Login &amp; Orders) *</label>' +
+            '<div class="grid grid-cols-3 gap-2">' +
+              '<select id="wiz-dial" class="sd-input">' + Formatters.dialCodeOptionsHtml(activeDial) + '</select>' +
+              '<input id="wiz-phone" type="tel" required value="' + Formatters.esc(d.phone || '') + '" placeholder="Phone number" class="sd-input col-span-2 font-semibold">' +
+            '</div>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Create Security PIN (4–6 digits) *</label><input id="wiz-userpin" type="password" required maxlength="6" placeholder="••••" class="sd-input text-center tracking-widest text-base font-bold"></div>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Email (optional)</label><input id="wiz-email" type="email" value="' + Formatters.esc(d.email || '') + '" placeholder="owner@shop.com" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Referral Code (optional)</label><input id="wiz-ref" value="' + Formatters.esc(d.referredByCode || '') + '" placeholder="SD-XXXXX" class="sd-input uppercase font-mono"></div>' +
+          '</div>';
+      } else if (step === 4) {
+        if (prev) prev.classList.remove('hidden');
+        if (next) next.textContent = 'Launch My Shop →';
+        c.innerHTML = '' +
+          '<div class="p-4 bg-brand-50 border border-brand-200 rounded-xl space-y-2">' +
+            '<h4 class="font-bold text-brand-900">Catalog Initialization Option</h4>' +
+            '<p class="text-slate-600 leading-relaxed">Keep unchecked to start with a clean empty catalog (recommended for live shops), or check below to pre-load 8 clearly labelled starter sample items for testing POS billing.</p>' +
+            '<label class="flex items-center gap-2 pt-2 font-bold text-slate-800 cursor-pointer">' +
+              '<input type="checkbox" id="wiz-seed" class="w-4 h-4 rounded text-brand-700">' +
+              '<span>Pre-load 8 Starter Sample Products (for demo/testing)</span>' +
+            '</label>' +
+          '</div>';
+      }
+      if (window.lucide) lucide.createIcons();
+    },
+
+    wizardNext: function(e) {
+      e.preventDefault();
+      var s = PublicViews.wizardStep;
+      var d = PublicViews.wizardData;
+      if (s === 1) {
+        var newCountry = document.getElementById('wiz-country').value;
+        if (d.countryCode !== newCountry) {
+          d.countryCode = newCountry;
+          var presetMap = (AppState.publicConfig && AppState.publicConfig.countryPresets) || {};
+          var preset = presetMap[newCountry] || { dialCode: '+1' };
+          d.dialCode = preset.dialCode || '+1';
+        }
+        d.shopName = document.getElementById('wiz-shopname').value.trim();
+        d.ownerName = document.getElementById('wiz-ownername').value.trim();
+        d.businessType = document.getElementById('wiz-type').value;
+        PublicViews.loadWizardStep(2);
+      } else if (s === 2) {
+        d.locality = document.getElementById('wiz-locality').value.trim();
+        d.city = document.getElementById('wiz-city').value.trim();
+        d.pinCode = document.getElementById('wiz-pincode').value.trim();
+        d.address = document.getElementById('wiz-address').value.trim();
+        PublicViews.loadWizardStep(3);
+      } else if (s === 3) {
+        d.dialCode = document.getElementById('wiz-dial').value;
+        d.phone = document.getElementById('wiz-phone').value.trim();
+        d.pin = document.getElementById('wiz-userpin').value.trim();
+        d.email = document.getElementById('wiz-email').value.trim();
+        d.referredByCode = document.getElementById('wiz-ref').value.trim().toUpperCase();
+        PublicViews.loadWizardStep(4);
+      } else if (s === 4) {
+        d.seedStarterPack = document.getElementById('wiz-seed').checked;
+        PublicViews.submitOnboarding();
+      }
+    },
+
+    wizardPrev: function() {
+      if (PublicViews.wizardStep > 1) PublicViews.loadWizardStep(PublicViews.wizardStep - 1);
+    },
+
+    submitOnboarding: async function() {
+      var btn = document.getElementById('wiz-next');
+      if (btn) { btn.disabled = true; btn.textContent = 'Creating Shop...'; }
+      try {
+        var data = await Api.call('onboardNewShop', PublicViews.wizardData);
+        PublicViews.wizardStep = 1;
+        PublicViews.wizardData = {};
+        App.saveAuthSession(data);
+        UI.toast('Shop ready! Your 14-day trial is active.', 'success');
+        Router.navigate('/dashboard');
+      } catch (err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Launch My Shop →'; }
+      }
+    }
+  };
+</script>
