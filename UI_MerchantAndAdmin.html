@@ -1,0 +1,1583 @@
+<!-- ==========================================================================
+     SHOPDIGITIZE™ — AUTHENTICATED MERCHANT OS, CRM & PLATFORM ADMIN VIEWS
+     File: UI_MerchantAndAdmin.html
+     ========================================================================== -->
+<script>
+  window.Views = window.Views || {};
+
+  /* ==========================================================================
+     1. MERCHANT DASHBOARD (/dashboard)
+     ========================================================================== */
+  Views.Dashboard = {
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      var sym = (AppState.shop && AppState.shop.currencySymbol) || '$';
+
+      vp.innerHTML = '<div class="space-y-6 fade-in">' +
+        '<div id="dash-sub-banner"></div>' +
+        '<div id="dash-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4">' + UI.skeletonCards(4) + '</div>' +
+        '<div class="sd-card p-4 flex flex-wrap items-center justify-between gap-3">' +
+          '<span class="text-xs font-bold uppercase text-slate-500">Quick Counter Actions</span>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<button onclick="Router.navigate(\'/pos\')" class="bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm"><i data-lucide="plus-circle" class="w-4 h-4"></i><span>New POS Bill</span></button>' +
+            '<button onclick="Views.Products.openModal()" class="bg-surface-100 hover:bg-surface-200 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5"><i data-lucide="package-plus" class="w-4 h-4"></i><span>Add Product</span></button>' +
+            '<button onclick="Views.Suppliers.openPurchaseModal()" class="bg-surface-100 hover:bg-surface-200 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5"><i data-lucide="truck" class="w-4 h-4"></i><span>Purchase Entry</span></button>' +
+            '<button onclick="Views.Customers.openModal()" class="bg-surface-100 hover:bg-surface-200 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5"><i data-lucide="user-plus" class="w-4 h-4"></i><span>Add Customer</span></button>' +
+            '<button onclick="Views.Growth.shareStorefrontModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold px-3.5 py-2 rounded-xl border border-emerald-200 flex items-center gap-1.5"><i data-lucide="share-2" class="w-4 h-4"></i><span>Share Storefront</span></button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">' +
+          '<div class="lg:col-span-7 sd-card p-5"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">7-Day Sales Trend</h3><div id="dash-chart"></div></div>' +
+          '<div class="lg:col-span-5 space-y-4">' +
+            '<div class="sd-card p-5"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">Top Selling Items</h3><div id="dashboard-top-products" class="divide-y divide-surface-100 text-xs"></div></div>' +
+            '<div class="sd-card p-5"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">Gross Profit Estimate</h3><div id="dashboard-profit-box" class="text-xs"></div></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+      if (window.lucide) lucide.createIcons();
+
+      try {
+        var data = await Api.call('getShopDashboardData', AppState.token, 'TODAY');
+        var s = data.currencySymbol || sym;
+        document.getElementById('dash-kpis').innerHTML = '' +
+          Views.Dashboard.kpiCard(I18n.t('dash_today_sales'), Formatters.money(data.todaySales, s), data.todayBills + ' bills · Avg ' + Formatters.money(data.avgBillValue, s), 'trending-up', 'text-brand-700') +
+          Views.Dashboard.kpiCard(I18n.t('dash_khata'), Formatters.money(data.totalOutstanding, s), 'Outstanding credit ledger', 'book-open', 'text-amber-600') +
+          Views.Dashboard.kpiCard(I18n.t('dash_low_stock'), String(data.lowStockCount), 'Items at/below minimum', 'alert-triangle', data.lowStockCount > 0 ? 'text-red-600' : 'text-slate-800') +
+          Views.Dashboard.kpiCard(I18n.t('dash_online_orders'), String(data.newOrderCount), 'Pending storefront orders', 'shopping-bag', 'text-emerald-700');
+
+        document.getElementById('dash-chart').innerHTML = UI.render7DayChartSvg(data.last7Days, s);
+
+        var tp = document.getElementById('dashboard-top-products');
+        tp.innerHTML = (data.topProducts && data.topProducts.length)
+          ? data.topProducts.map(function(p) {
+              return '<div class="py-2.5 flex items-center justify-between"><span class="font-semibold text-slate-800">' + Formatters.esc(p.name) + '</span>' +
+                '<div class="text-right"><strong class="text-slate-900 num-tabular">' + Formatters.money(p.revenue, s) + '</strong>' +
+                '<span class="block text-[10px] text-slate-400">' + p.qty + ' sold</span></div></div>';
+            }).join('')
+          : '<p class="py-6 text-center text-slate-400">No items sold yet.</p>';
+
+        var pb = document.getElementById('dashboard-profit-box');
+        pb.innerHTML = (data.grossProfit !== null)
+          ? '<div class="flex items-center justify-between p-3 bg-brand-50 rounded-xl border border-brand-100"><span class="font-semibold text-slate-700">Estimated Margin</span><strong class="text-lg font-black text-brand-700 num-tabular">' + Formatters.money(data.grossProfit, s) + '</strong></div>' +
+            (data.profitNotice ? '<p class="text-[11px] text-amber-700 mt-2">' + Formatters.esc(data.profitNotice) + '</p>' : '')
+          : '<p class="text-slate-500 p-3 bg-surface-50 rounded-xl">' + Formatters.esc(data.profitNotice || 'Add purchase costs to track profit.') + '</p>';
+
+        if (AppState.subscription && (AppState.subscription.status === 'PAST_DUE' || AppState.subscription.status === 'TRIAL')) {
+          var daysLeft = Math.ceil((new Date(AppState.subscription.endDate).getTime() - Date.now()) / 86400000);
+          if (daysLeft <= 5) {
+            document.getElementById('dash-sub-banner').innerHTML = '<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs">' +
+              '<span class="font-bold text-amber-900">Subscription ' + Formatters.esc(AppState.subscription.status) + ': ' + (daysLeft > 0 ? (daysLeft + ' day(s) remaining.') : 'Renewal overdue.') + '</span>' +
+              '<button onclick="Router.navigate(\'/growth\')" class="px-3 py-1.5 rounded-lg bg-amber-700 text-white font-bold">Renew Plan →</button></div>';
+          }
+        }
+      } catch (e) {}
+    },
+
+    kpiCard: function(label, val, sub, icon, valColor) {
+      return '<div class="sd-card p-4">' +
+        '<div class="flex items-center justify-between text-slate-500 mb-1.5"><span class="text-[11px] font-bold uppercase">' + Formatters.esc(label) + '</span><i data-lucide="' + icon + '" class="w-4 h-4 text-slate-400"></i></div>' +
+        '<div class="text-xl sm:text-2xl font-display font-black num-tabular ' + valColor + '">' + Formatters.esc(val) + '</div>' +
+        '<p class="text-[10px] text-slate-400 mt-1">' + Formatters.esc(sub) + '</p>' +
+      '</div>';
+    }
+  };
+
+  /* ==========================================================================
+     2. CLOUD POS & THERMAL RECEIPT PRINTING (/pos)
+     ========================================================================== */
+  Views.POS = {
+    paymentMethod: 'CASH',
+    selectedCustomer: null,
+
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pb-32 md:pb-6 fade-in">' +
+        '<div class="lg:col-span-7 sd-card flex flex-col overflow-hidden min-h-[380px] lg:h-[calc(100vh-150px)]">' +
+          '<div class="p-3 border-b border-surface-200 bg-surface-50 flex items-center gap-2">' +
+            '<div class="relative flex-1"><i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>' +
+            '<input id="pos-product-search" oninput="Views.POS.filter(this.value)" placeholder="Search item name, SKU, or barcode..." class="sd-input pl-9 py-2"></div>' +
+            '<button onclick="Views.POS.openQuickAdd()" class="px-3 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shrink-0">+ Quick Add</button>' +
+          '</div>' +
+          '<div id="pos-product-grid" class="p-3 grid grid-cols-2 sm:grid-cols-3 gap-2.5 flex-1 overflow-y-auto content-start">' + UI.skeletonCards(6) + '</div>' +
+        '</div>' +
+
+        '<div class="lg:col-span-5 sd-card flex flex-col overflow-hidden min-h-[420px] lg:h-[calc(100vh-150px)]">' +
+          '<div class="p-3 border-b border-surface-200 bg-surface-50 flex items-center justify-between gap-2">' +
+            '<select id="pos-customer-select" onchange="Views.POS.selectCustomer(this.value)" class="sd-input py-1.5 text-xs font-semibold"><option value="">Walk-in Customer</option></select>' +
+            '<span id="pos-cust-due" class="text-[11px] font-bold text-amber-700 whitespace-nowrap hidden"></span>' +
+          '</div>' +
+          '<div id="pos-cart-items" class="flex-1 overflow-y-auto p-3 divide-y divide-surface-100"></div>' +
+          '<div class="p-4 border-t border-surface-200 bg-surface-50 space-y-3">' +
+            '<div class="space-y-1.5 text-xs">' +
+              '<div class="flex justify-between text-slate-600"><span>Subtotal</span><strong id="pos-cart-subtotal" class="num-tabular">' + Formatters.money(0) + '</strong></div>' +
+              '<div class="flex justify-between items-center text-slate-600"><span>Discount</span><input id="pos-cart-discount" type="number" min="0" value="0" oninput="Views.POS.recalculate()" class="w-24 text-right px-2 py-1 border border-surface-300 rounded-lg bg-white font-bold no-spin"></div>' +
+              '<div class="flex justify-between text-base font-black text-slate-900 pt-1.5 border-t border-surface-200"><span>TOTAL PAYABLE</span><span id="pos-cart-total" class="text-brand-700 num-tabular">' + Formatters.money(0) + '</span></div>' +
+            '</div>' +
+            '<div class="grid grid-cols-4 gap-1.5">' +
+              '<button onclick="Views.POS.setPaymentMethod(\'CASH\')" data-pay="CASH" class="pos-pay-btn py-2 text-[11px] font-bold rounded-lg border bg-brand-700 text-white border-brand-700">Cash</button>' +
+              '<button onclick="Views.POS.setPaymentMethod(\'UPI\')" data-pay="UPI" class="pos-pay-btn py-2 text-[11px] font-bold rounded-lg border bg-white text-slate-700 border-surface-300">UPI</button>' +
+              '<button onclick="Views.POS.setPaymentMethod(\'CARD\')" data-pay="CARD" class="pos-pay-btn py-2 text-[11px] font-bold rounded-lg border bg-white text-slate-700 border-surface-300">Card</button>' +
+              '<button onclick="Views.POS.setPaymentMethod(\'CREDIT\')" data-pay="CREDIT" class="pos-pay-btn py-2 text-[11px] font-bold rounded-lg border bg-white text-slate-700 border-surface-300">Credit</button>' +
+            '</div>' +
+            '<button id="btn-complete-sale" onclick="Views.POS.submitSale()" class="w-full py-3 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-extrabold text-xs shadow-md flex items-center justify-center gap-2">' +
+              '<i data-lucide="check" class="w-4 h-4"></i><span>Complete Sale &amp; Print / Share</span>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+      if (window.lucide) lucide.createIcons();
+      Views.POS.paymentMethod = 'CASH';
+      Views.POS.selectedCustomer = null;
+      await Views.POS.loadData();
+      Views.POS.recalculate();
+    },
+
+    loadData: async function() {
+      try {
+        var res = await Promise.all([
+          Api.call('getProducts', AppState.token, { activeOnly: true }),
+          Api.call('getCustomers', AppState.token)
+        ]);
+        AppState.products = res[0] || [];
+        AppState.customers = res[1] || [];
+        Views.POS.renderGrid(AppState.products);
+
+        var sel = document.getElementById('pos-customer-select');
+        if (sel) {
+          AppState.customers.forEach(function(c) {
+            var opt = document.createElement('option');
+            opt.value = c.customerId;
+            opt.textContent = c.name + ' (' + (c.dialCode || '') + c.phone + ')';
+            sel.appendChild(opt);
+          });
+        }
+      } catch (e) {}
+    },
+
+    renderGrid: function(prods) {
+      var g = document.getElementById('pos-product-grid');
+      if (!g) return;
+      if (!prods.length) {
+        g.innerHTML = '<div class="col-span-full py-12 text-center text-xs text-slate-400">No active products found. Use + Quick Add or Products tab.</div>';
+        return;
+      }
+      g.innerHTML = prods.map(function(p) {
+        var low = Number(p.currentStock) <= Number(p.minimumStock);
+        return '<button type="button" onclick="Views.POS.addToCart(\'' + Formatters.esc(p.productId) + '\')" class="text-left p-3 bg-white border border-surface-200 rounded-xl hover:border-brand-600 transition flex flex-col justify-between shadow-2xs">' +
+          '<div><p class="text-xs font-bold text-slate-900 line-clamp-2">' + Formatters.esc(p.name) + '</p><span class="text-[10px] text-slate-400">' + Formatters.esc(p.unit) + '</span></div>' +
+          '<div class="mt-2 flex items-center justify-between"><span class="text-xs font-black text-brand-700 num-tabular">' + Formatters.money(p.sellingPrice) + '</span>' +
+          '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded ' + (low ? 'bg-red-100 text-red-700' : 'bg-surface-100 text-slate-600') + '">' + p.currentStock + '</span></div>' +
+        '</button>';
+      }).join('');
+    },
+
+    filter: function(q) {
+      var l = String(q || '').toLowerCase();
+      var f = AppState.products.filter(function(p) {
+        return String(p.name).toLowerCase().indexOf(l) !== -1 ||
+               String(p.barcode || '').toLowerCase().indexOf(l) !== -1 ||
+               String(p.sku || '').toLowerCase().indexOf(l) !== -1;
+      });
+      Views.POS.renderGrid(f);
+    },
+
+    addToCart: function(productId) {
+      var p = AppState.products.find(function(x) { return x.productId === productId; });
+      if (!p) return;
+      var ex = AppState.cart.find(function(x) { return x.productId === productId; });
+      if (ex) ex.quantity += 1;
+      else AppState.cart.push({ productId: p.productId, name: p.name, quantity: 1, sellingPrice: Number(p.sellingPrice), unit: p.unit, discountAmount: 0 });
+      Views.POS.recalculate();
+    },
+
+    updateQty: function(productId, delta) {
+      var idx = AppState.cart.findIndex(function(x) { return x.productId === productId; });
+      if (idx !== -1) {
+        AppState.cart[idx].quantity += delta;
+        if (AppState.cart[idx].quantity <= 0) AppState.cart.splice(idx, 1);
+      }
+      Views.POS.recalculate();
+    },
+
+    recalculate: function() {
+      var c = document.getElementById('pos-cart-items');
+      if (!c) return;
+      if (!AppState.cart.length) {
+        c.innerHTML = '<div class="py-16 text-center text-xs text-slate-400">Cart is empty. Tap items to add.</div>';
+        document.getElementById('pos-cart-subtotal').textContent = Formatters.money(0);
+        document.getElementById('pos-cart-total').textContent = Formatters.money(0);
+        return;
+      }
+      var sub = 0;
+      c.innerHTML = AppState.cart.map(function(i) {
+        var tot = i.quantity * i.sellingPrice;
+        sub += tot;
+        return '<div class="py-2.5 flex items-center justify-between text-xs gap-2">' +
+          '<div class="flex-1 min-w-0"><p class="font-bold text-slate-800 truncate">' + Formatters.esc(i.name) + '</p><span class="text-[10px] text-slate-400">' + Formatters.money(i.sellingPrice) + ' / ' + Formatters.esc(i.unit) + '</span></div>' +
+          '<div class="flex items-center gap-2">' +
+            '<div class="flex items-center border border-surface-300 rounded-lg overflow-hidden font-bold">' +
+              '<button onclick="Views.POS.updateQty(\'' + Formatters.esc(i.productId) + '\', -1)" class="px-2 py-1 bg-surface-100">-</button>' +
+              '<span class="px-2">' + i.quantity + '</span>' +
+              '<button onclick="Views.POS.updateQty(\'' + Formatters.esc(i.productId) + '\', 1)" class="px-2 py-1 bg-surface-100">+</button>' +
+            '</div>' +
+            '<span class="font-bold text-slate-900 w-16 text-right num-tabular">' + Formatters.money(tot) + '</span>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      var disc = Math.max(0, Number(document.getElementById('pos-cart-discount').value) || 0);
+      var grand = Math.max(0, sub - disc);
+      document.getElementById('pos-cart-subtotal').textContent = Formatters.money(sub);
+      document.getElementById('pos-cart-total').textContent = Formatters.money(grand);
+    },
+
+    setPaymentMethod: function(m) {
+      Views.POS.paymentMethod = m;
+      document.querySelectorAll('.pos-pay-btn').forEach(function(btn) {
+        var active = btn.getAttribute('data-pay') === m;
+        btn.className = 'pos-pay-btn py-2 text-[11px] font-bold rounded-lg border ' +
+          (active ? 'bg-brand-700 text-white border-brand-700' : 'bg-white text-slate-700 border-surface-300');
+      });
+    },
+
+    selectCustomer: function(cId) {
+      Views.POS.selectedCustomer = AppState.customers.find(function(c) { return c.customerId === cId; }) || null;
+      var due = document.getElementById('pos-cust-due');
+      if (Views.POS.selectedCustomer) {
+        due.textContent = 'Due: ' + Formatters.money(Views.POS.selectedCustomer.currentBalance);
+        due.classList.remove('hidden');
+      } else {
+        due.classList.add('hidden');
+      }
+    },
+
+    openQuickAdd: function() {
+      UI.showModal(
+        '<div class="p-6 space-y-4 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Quick Add Product</h3>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Product Name *</label><input id="qa-name" required class="sd-input" placeholder="e.g. Milk 1L"></div>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Selling Price *</label><input id="qa-price" type="number" step="0.01" required class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Unit</label><select id="qa-unit" class="sd-input"><option>pcs</option><option>pack</option><option>kg</option><option>ltr</option><option>box</option></select></div>' +
+          '</div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.POS.submitQuickAdd()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Add to Cart</button></div>' +
+        '</div>'
+      );
+    },
+
+    submitQuickAdd: async function() {
+      var name = document.getElementById('qa-name').value.trim();
+      var price = Number(document.getElementById('qa-price').value);
+      var unit = document.getElementById('qa-unit').value;
+      if (!name || !(price > 0)) { UI.toast('Enter valid name and price.', 'error'); return; }
+      try {
+        var prod = await Api.call('quickAddProduct', AppState.token, { name: name, sellingPrice: price, unit: unit });
+        AppState.products.push(prod);
+        Views.POS.renderGrid(AppState.products);
+        Views.POS.addToCart(prod.productId);
+        UI.closeModal();
+        UI.toast('Added ' + name + ' to cart.', 'success');
+      } catch (e) {}
+    },
+
+    submitSale: async function() {
+      if (!AppState.cart.length) { UI.toast('Cart is empty.', 'error'); return; }
+      if (Views.POS.paymentMethod === 'CREDIT' && !Views.POS.selectedCustomer) {
+        UI.toast('Select a customer for Credit / Khata sales.', 'error');
+        return;
+      }
+
+      var btn = document.getElementById('btn-complete-sale');
+      btn.disabled = true;
+      btn.textContent = 'Processing...';
+
+      try {
+        var shopName = AppState.shop ? AppState.shop.name : 'Receipt';
+        var sym = (AppState.shop && AppState.shop.currencySymbol) || '$';
+        var result = await Api.call('completeSaleTransaction', AppState.token, {
+          items: AppState.cart,
+          paymentMethod: Views.POS.paymentMethod,
+          customerId: Views.POS.selectedCustomer ? Views.POS.selectedCustomer.customerId : '',
+          discountTotal: Number(document.getElementById('pos-cart-discount').value) || 0
+        });
+
+        AppState.cart = [];
+        Views.POS.recalculate();
+        Views.POS.loadData();
+
+        var receiptUrl = (AppState.canonicalUrl || '') + '?receipt=' + encodeURIComponent(result.invoiceNumber);
+
+        UI.showModal(
+          '<div class="p-5 text-center space-y-3">' +
+            '<div class="w-10 h-10 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center mx-auto"><i data-lucide="check" class="w-5 h-5"></i></div>' +
+            '<h3 class="text-sm font-black text-slate-900">Sale Completed</h3>' +
+            '<p class="text-xs text-slate-500">Invoice #' + Formatters.esc(result.invoiceNumber) + '</p>' +
+            '<div id="thermal-print-area" class="p-3 bg-surface-50 border border-dashed border-surface-300 rounded-xl text-left font-mono text-xs text-slate-800">' +
+              '<div class="text-center pb-2 border-b border-dashed border-slate-300"><p class="font-bold text-sm uppercase">' + Formatters.esc(shopName) + '</p>' +
+              '<p class="text-[10px] text-slate-500">Invoice #' + Formatters.esc(result.invoiceNumber) + '</p>' +
+              '<p class="text-[10px] text-slate-400">' + new Date().toLocaleString() + '</p></div>' +
+              '<div class="py-2 divide-y divide-dashed divide-slate-200">' +
+                (result.items || []).map(function(it) {
+                  return '<div class="py-1 flex justify-between"><span>' + Formatters.esc(it.productName) + ' × ' + it.quantity + '</span><span>' + Formatters.money(it.lineTotal, sym) + '</span></div>';
+                }).join('') +
+              '</div>' +
+              '<div class="pt-2 border-t border-dashed border-slate-300 space-y-1">' +
+                '<div class="flex justify-between font-bold text-sm"><span>TOTAL:</span><span>' + Formatters.money(result.grandTotal, sym) + '</span></div>' +
+                '<div class="flex justify-between text-[11px] text-slate-600"><span>Paid (' + Formatters.esc(result.paymentMethod) + '):</span><span>' + Formatters.money(result.paidAmount, sym) + '</span></div>' +
+                (Number(result.dueAmount) > 0 ? '<div class="flex justify-between text-[11px] text-red-600 font-bold"><span>Credit Due:</span><span>' + Formatters.money(result.dueAmount, sym) + '</span></div>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="space-y-2">' +
+              '<button onclick="Views.POS.printReceipt()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs flex items-center justify-center gap-2"><i data-lucide="printer" class="w-4 h-4"></i><span>Print 58mm / 80mm Receipt</span></button>' +
+              '<a href="' + Formatters.esc(result.whatsAppShareUrl) + '" target="_blank" rel="noopener" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2"><i data-lucide="share-2" class="w-4 h-4"></i><span>Send WhatsApp Receipt</span></a>' +
+              '<a href="' + Formatters.esc(receiptUrl) + '" target="_blank" rel="noopener" class="block text-[11px] font-bold text-brand-700 hover:underline">Open Public Receipt Link →</a>' +
+              '<button onclick="UI.closeModal()" class="w-full py-1.5 text-xs font-bold text-slate-500">Close &amp; Next Bill</button>' +
+            '</div>' +
+          '</div>'
+        );
+      } catch (err) {
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i><span>Complete Sale &amp; Print / Share</span>';
+        if (window.lucide) lucide.createIcons();
+      }
+    },
+
+    printReceipt: function() {
+      var slip = document.getElementById('thermal-print-area');
+      if (!slip) return;
+      var widthMm = (AppState.shop && AppState.shop.receiptSize === '58mm') ? '54mm' : '74mm';
+      var frame = document.getElementById('receipt-print-frame');
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.id = 'receipt-print-frame';
+        frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:none;';
+        document.body.appendChild(frame);
+      }
+      var doc = frame.contentWindow.document;
+      doc.open();
+      doc.write('<!DOCTYPE html><html><head><style>@page{size:' + widthMm + ' auto;margin:2mm}body{width:' + widthMm + ';margin:0 auto;font-family:monospace;font-size:11px;line-height:1.3;color:#000}.flex{display:flex;justify-content:space-between}.text-center{text-align:center}.font-bold{font-weight:bold}.border-b,.border-t{border-color:#000;border-style:dashed;border-width:0}.border-b{border-bottom-width:1px;padding-bottom:4px}.border-t{border-top-width:1px;padding-top:4px}</style></head><body>' + slip.innerHTML + '</body></html>');
+      doc.close();
+      setTimeout(function() { frame.contentWindow.focus(); frame.contentWindow.print(); }, 250);
+    }
+  };
+
+  /* ==========================================================================
+     3. STOREFRONT ORDERS (/orders)
+     ========================================================================== */
+  Views.Orders = {
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="space-y-4 fade-in">' +
+        '<div class="flex items-center justify-between"><h2 class="text-base font-bold text-slate-900">Online Storefront Orders</h2>' +
+        '<select id="ord-filter" onchange="Views.Orders.load(this.value)" class="sd-input w-44 py-1.5 text-xs"><option value="">All Statuses</option><option value="NEW">NEW</option><option value="CONFIRMED">CONFIRMED</option><option value="PREPARING">PREPARING</option><option value="READY">READY</option><option value="COMPLETED">COMPLETED</option></select></div>' +
+        '<div id="orders-stream" class="space-y-3">' + UI.skeletonCards(3) + '</div>' +
+      '</div>';
+      await Views.Orders.load('');
+    },
+
+    load: async function(statusFilter) {
+      try {
+        var orders = await Api.call('getShopOrders', AppState.token, statusFilter || '');
+        var c = document.getElementById('orders-stream');
+        if (!c) return;
+        if (!orders.length) {
+          c.innerHTML = UI.emptyState('shopping-bag', 'No online orders yet', 'Share your storefront link with local customers to receive direct WhatsApp orders.');
+          return;
+        }
+        c.innerHTML = orders.map(function(o) {
+          return '<div class="sd-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">' +
+            '<div class="space-y-1">' +
+              '<div class="flex items-center gap-2"><span class="text-xs font-mono font-black text-slate-900">' + Formatters.esc(o.orderRef) + '</span>' + UI.statusPill(o.status) + '</div>' +
+              '<h4 class="text-xs font-bold text-slate-800">' + Formatters.esc(o.customerName) + ' · ' + Formatters.esc(o.customerPhone) + '</h4>' +
+              '<p class="text-[11px] text-slate-500">' + (o.items ? o.items.length : 0) + ' items · Est: <strong>' + Formatters.money(o.totalEstimated) + '</strong>' + (o.deliveryAddress ? (' · ' + Formatters.esc(o.deliveryAddress)) : '') + '</p>' +
+            '</div>' +
+            '<div class="flex items-center gap-2">' +
+              '<button onclick="Views.Orders.convert(\'' + Formatters.esc(o.orderId) + '\')" class="px-3 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold">Convert to Bill</button>' +
+              '<select onchange="Views.Orders.updateStatus(\'' + Formatters.esc(o.orderId) + '\', this.value)" class="sd-input w-36 py-1.5 text-xs">' +
+                '<option value="">Update Status</option><option value="RECEIVED">RECEIVED</option><option value="CONFIRMED">CONFIRMED</option><option value="PREPARING">PREPARING</option><option value="READY">READY</option><option value="COMPLETED">COMPLETED</option><option value="CANCELLED">CANCELLED</option>' +
+              '</select>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      } catch (e) {}
+    },
+
+    convert: async function(orderId) {
+      try {
+        var data = await Api.call('convertOrderToBill', AppState.token, orderId);
+        AppState.cart = data.cartItems;
+        Router.navigate('/pos');
+        UI.toast('Order loaded into POS cart.', 'success');
+      } catch (e) {}
+    },
+
+    updateStatus: async function(orderId, status) {
+      if (!status) return;
+      try {
+        await Api.call('updateOrderStatus', AppState.token, orderId, status);
+        UI.toast('Order status updated to ' + status, 'success');
+        Views.Orders.load(document.getElementById('ord-filter').value);
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     4. PRODUCTS & CATEGORIES (/products)
+     ========================================================================== */
+  Views.Products = {
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="space-y-4 fade-in">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<div><h2 class="text-base font-bold text-slate-900">Products &amp; Storefront Catalog</h2><p class="text-xs text-slate-500">Manage SKUs, prices, photos, and stock thresholds</p></div>' +
+          '<div class="flex gap-2">' +
+            '<button onclick="Views.Products.openCategoryModal()" class="px-3 py-2 rounded-xl bg-white border border-surface-300 text-xs font-bold text-slate-700">+ Category</button>' +
+            '<button onclick="Views.Products.openModal()" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">+ Add Product</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="products-list-wrap" class="sd-card overflow-hidden">' + UI.skeletonCards(2) + '</div>' +
+      '</div>';
+
+      try {
+        var res = await Promise.all([
+          Api.call('getProducts', AppState.token),
+          Api.call('getCategories', AppState.token)
+        ]);
+        AppState.products = res[0] || [];
+        AppState.categories = res[1] || [];
+        var wrap = document.getElementById('products-list-wrap');
+        if (!AppState.products.length) {
+          wrap.innerHTML = UI.emptyState('package', 'No products yet', 'Add your real shop products to start counter POS billing and your online storefront.', '<button onclick="Views.Products.openModal()" class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-bold">+ Add First Product</button>');
+          return;
+        }
+        wrap.innerHTML = '<div class="overflow-x-auto"><table class="w-full text-left text-xs">' +
+          '<thead class="bg-surface-50 border-b border-surface-200 text-slate-500 uppercase font-bold"><tr>' +
+            '<th class="p-3">Product</th><th class="p-3">Selling</th><th class="p-3">MRP</th><th class="p-3">Stock</th><th class="p-3">Visibility</th><th class="p-3 text-right">Edit</th>' +
+          '</tr></thead>' +
+          '<tbody class="divide-y divide-surface-100">' +
+            AppState.products.map(function(p) {
+              var low = Number(p.currentStock) <= Number(p.minimumStock);
+              return '<tr class="hover:bg-surface-50">' +
+                '<td class="p-3"><div class="font-bold text-slate-900">' + Formatters.esc(p.name) + '</div><div class="text-[10px] text-slate-400">' + Formatters.esc(p.unit) + (p.sku ? (' · SKU ' + Formatters.esc(p.sku)) : '') + '</div></td>' +
+                '<td class="p-3 font-bold text-brand-700 num-tabular">' + Formatters.money(p.sellingPrice) + '</td>' +
+                '<td class="p-3 text-slate-500 num-tabular">' + Formatters.money(p.mrp) + '</td>' +
+                '<td class="p-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ' + (low ? 'bg-red-100 text-red-700' : 'bg-surface-100 text-slate-700') + '">' + p.currentStock + '</span></td>' +
+                '<td class="p-3">' + UI.statusPill(p.showInCatalog ? 'PUBLIC' : 'POS_ONLY') + '</td>' +
+                '<td class="p-3 text-right"><button onclick="Views.Products.openModal(\'' + Formatters.esc(p.productId) + '\')" class="text-xs font-bold text-brand-700 hover:underline">Edit</button></td>' +
+              '</tr>';
+            }).join('') +
+          '</tbody></table></div>';
+      } catch (e) {}
+    },
+
+    openCategoryModal: function() {
+      UI.showModal(
+        '<div class="p-6 space-y-4 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Create Product Category</h3>' +
+          '<input id="ncat-name" class="sd-input" placeholder="e.g. Beverages, Hardware, Dairy">' +
+          '<div class="flex justify-end gap-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Products.saveCategory()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Save Category</button></div>' +
+        '</div>'
+      );
+    },
+
+    saveCategory: async function() {
+      var name = document.getElementById('ncat-name').value.trim();
+      if (!name) return;
+      try {
+        await Api.call('createCategory', AppState.token, name);
+        UI.closeModal();
+        UI.toast('Category created.', 'success');
+        Views.Products.render();
+      } catch (e) {}
+    },
+
+    openModal: function(productId) {
+      var editing = productId ? AppState.products.find(function(x) { return x.productId === productId; }) : null;
+      var cats = (AppState.categories || []).map(function(c) {
+        return '<option value="' + Formatters.esc(c.categoryId) + '" ' + (editing && editing.categoryId === c.categoryId ? 'selected' : '') + '>' + Formatters.esc(c.name) + '</option>';
+      }).join('');
+
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">' + (editing ? 'Edit Product' : 'Add New Product') + '</h3>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Product Name *</label><input id="np-name" value="' + Formatters.esc(editing ? editing.name : '') + '" class="sd-input" placeholder="e.g. Organic Brown Rice 1kg"></div>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Category</label><select id="np-cat" class="sd-input"><option value="">General</option>' + cats + '</select></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Unit</label><input id="np-unit" value="' + Formatters.esc(editing ? editing.unit : 'pcs') + '" class="sd-input"></div>' +
+          '</div>' +
+          '<div class="grid grid-cols-3 gap-2">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Sell Price *</label><input id="np-price" type="number" step="0.01" value="' + (editing ? editing.sellingPrice : '') + '" class="sd-input font-bold"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">MRP</label><input id="np-mrp" type="number" step="0.01" value="' + (editing ? editing.mrp : '') + '" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Cost Price</label><input id="np-cost" type="number" step="0.01" value="' + (editing && editing.purchasePrice !== undefined ? editing.purchasePrice : '') + '" class="sd-input"></div>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            (editing ? '' : '<div><label class="block font-bold text-slate-700 mb-1">Opening Stock</label><input id="np-stock" type="number" value="10" class="sd-input"></div>') +
+            '<div><label class="block font-bold text-slate-700 mb-1">Low-Stock Alert At</label><input id="np-min" type="number" value="' + (editing ? editing.minimumStock : 5) + '" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Barcode / SKU</label><input id="np-barcode" value="' + Formatters.esc(editing ? (editing.barcode || editing.sku || '') : '') + '" class="sd-input"></div>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Image URL (or Drive Link)</label><input id="np-img" value="' + Formatters.esc(editing ? (editing.imageUrl || '') : '') + '" class="sd-input" placeholder="https://..."></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Description</label><textarea id="np-desc" rows="2" class="sd-input">' + Formatters.esc(editing ? (editing.description || '') : '') + '</textarea></div>' +
+          '<label class="flex items-center gap-2 font-semibold text-slate-700"><input id="np-pub" type="checkbox" ' + (!editing || editing.showInCatalog ? 'checked' : '') + '> Show on Online Storefront</label>' +
+          '<div class="flex justify-end gap-2 pt-3"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Products.saveProduct(\'' + Formatters.esc(editing ? editing.productId : '') + '\')" class="px-5 py-2 rounded-xl bg-brand-700 text-white font-bold">Save Product</button></div>' +
+        '</div>'
+      );
+    },
+
+    saveProduct: async function(productId) {
+      var payload = {
+        name: document.getElementById('np-name').value.trim(),
+        categoryId: document.getElementById('np-cat').value,
+        unit: document.getElementById('np-unit').value.trim() || 'pcs',
+        sellingPrice: Number(document.getElementById('np-price').value),
+        mrp: Number(document.getElementById('np-mrp').value) || Number(document.getElementById('np-price').value),
+        purchasePrice: Number(document.getElementById('np-cost').value) || 0,
+        minimumStock: Number(document.getElementById('np-min').value) || 5,
+        barcode: document.getElementById('np-barcode').value.trim(),
+        imageUrl: document.getElementById('np-img').value.trim(),
+        description: document.getElementById('np-desc').value.trim(),
+        showInCatalog: document.getElementById('np-pub').checked
+      };
+      if (!payload.name || isNaN(payload.sellingPrice)) { UI.toast('Name and selling price required.', 'error'); return; }
+      try {
+        if (productId) {
+          await Api.call('updateProduct', AppState.token, productId, payload);
+          UI.toast('Product updated.', 'success');
+        } else {
+          payload.currentStock = Number(document.getElementById('np-stock').value) || 0;
+          await Api.call('createProduct', AppState.token, payload);
+          UI.toast('Product added.', 'success');
+        }
+        UI.closeModal();
+        Views.Products.render();
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     5. INVENTORY HEALTH & STOCK ADJUSTMENTS (/inventory)
+     ========================================================================== */
+  Views.Inventory = {
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="space-y-5 fade-in">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<div><h2 class="text-base font-bold text-slate-900">Inventory Health &amp; Stock Ledger</h2><p class="text-xs text-slate-500">Live valuation, low-stock &amp; 30-day slow-moving alerts</p></div>' +
+          '<button onclick="Views.Inventory.openAdjustModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Adjust Stock</button>' +
+        '</div>' +
+        '<div id="inv-summary" class="grid grid-cols-1 md:grid-cols-3 gap-4">' + UI.skeletonCards(3) + '</div>' +
+        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' +
+          '<div class="sd-card p-5"><h3 class="text-xs font-bold uppercase text-red-700 mb-3">Low &amp; Out-of-Stock Alerts</h3><div id="inv-low-list" class="text-xs space-y-2"></div></div>' +
+          '<div class="sd-card p-5"><h3 class="text-xs font-bold uppercase text-amber-700 mb-3">Slow-Moving Items (&gt;30 Days)</h3><div id="inv-slow-list" class="text-xs space-y-2"></div></div>' +
+        '</div>' +
+      '</div>';
+
+      try {
+        var res = await Promise.all([
+          Api.call('getInventoryHealthReport', AppState.token),
+          Api.call('getProducts', AppState.token, { activeOnly: true })
+        ]);
+        var rep = res[0];
+        AppState.products = res[1] || [];
+        document.getElementById('inv-summary').innerHTML = '' +
+          Views.Dashboard.kpiCard('Stock Cost Valuation', Formatters.money(rep.totalValuation), 'Based on purchase cost', 'wallet', 'text-slate-900') +
+          Views.Dashboard.kpiCard('Low / Out of Stock', String(rep.lowStockItems.length + rep.outOfStockItems.length), rep.outOfStockItems.length + ' out of stock', 'alert-circle', 'text-red-600') +
+          Views.Dashboard.kpiCard('Slow-Moving SKUs', String(rep.slowMovingItems.length), 'No sale in 30+ days', 'clock', 'text-amber-600');
+
+        var lowAll = rep.outOfStockItems.concat(rep.lowStockItems);
+        document.getElementById('inv-low-list').innerHTML = lowAll.length
+          ? lowAll.map(function(p) {
+              return '<div class="p-2.5 bg-red-50 border border-red-100 rounded-xl flex justify-between"><strong>' + Formatters.esc(p.name) + '</strong><span class="font-bold text-red-700">Stock: ' + p.currentStock + ' (Min ' + p.minimumStock + ')</span></div>';
+            }).join('')
+          : '<p class="text-slate-400 py-4 text-center">All items are well stocked.</p>';
+
+        document.getElementById('inv-slow-list').innerHTML = rep.slowMovingItems.length
+          ? rep.slowMovingItems.slice(0, 15).map(function(p) {
+              return '<div class="p-2.5 bg-amber-50 border border-amber-100 rounded-xl flex justify-between"><span><strong>' + Formatters.esc(p.name) + '</strong> (' + p.currentStock + ' ' + Formatters.esc(p.unit) + ')</span><span class="font-bold text-amber-800">' + Formatters.money(p.stockValue) + '</span></div>';
+            }).join('')
+          : '<p class="text-slate-400 py-4 text-center">No slow-moving items flagged.</p>';
+      } catch (e) {}
+    },
+
+    openAdjustModal: function() {
+      var opts = (AppState.products || []).map(function(p) {
+        return '<option value="' + Formatters.esc(p.productId) + '">' + Formatters.esc(p.name) + ' (Current: ' + p.currentStock + ')</option>';
+      }).join('');
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Manual Stock Adjustment</h3>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Product *</label><select id="adj-prod" class="sd-input">' + opts + '</select></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Quantity Change (+ add / - deduct) *</label><input id="adj-qty" type="number" placeholder="-2 or +10" class="sd-input"></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Reason / Note</label><input id="adj-note" placeholder="Damaged, expired, or physical count fix" class="sd-input"></div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Inventory.submitAdjust()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Commit Adjustment</button></div>' +
+        '</div>'
+      );
+    },
+
+    submitAdjust: async function() {
+      var productId = document.getElementById('adj-prod').value;
+      var quantity = Number(document.getElementById('adj-qty').value);
+      var notes = document.getElementById('adj-note').value.trim();
+      if (!productId || !quantity) { UI.toast('Select product and non-zero quantity.', 'error'); return; }
+      try {
+        await Api.call('recordStockAdjustment', AppState.token, { productId: productId, quantity: quantity, notes: notes, type: quantity < 0 ? 'DAMAGE_OR_LOSS' : 'ADJUSTMENT' });
+        UI.closeModal();
+        UI.toast('Stock adjusted.', 'success');
+        Views.Inventory.render();
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     6. SUPPLIERS & ATOMIC PURCHASE ENTRY (/suppliers)
+     ========================================================================== */
+  Views.Suppliers = {
+    list: [],
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="space-y-5 fade-in">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<div><h2 class="text-base font-bold text-slate-900">Suppliers &amp; Purchase Entry</h2><p class="text-xs text-slate-500">Manage distributors and record restock invoices</p></div>' +
+          '<div class="flex gap-2">' +
+            '<button onclick="Views.Suppliers.openSupplierModal()" class="px-3 py-2 rounded-xl bg-white border border-surface-300 text-xs font-bold text-slate-800">+ Add Supplier</button>' +
+            '<button onclick="Views.Suppliers.openPurchaseModal()" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">+ Record Purchase</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">' +
+          '<div class="lg:col-span-5 sd-card p-5"><h3 class="text-xs font-bold uppercase text-slate-700 mb-3">Suppliers Directory</h3><div id="sup-list" class="space-y-2 text-xs"></div></div>' +
+          '<div class="lg:col-span-7 sd-card p-5"><h3 class="text-xs font-bold uppercase text-slate-700 mb-3">Recent Purchase Entries</h3><div id="pur-list" class="space-y-2 text-xs"></div></div>' +
+        '</div>' +
+      '</div>';
+
+      try {
+        var res = await Promise.all([
+          Api.call('getSuppliers', AppState.token),
+          Api.call('getPurchaseOrders', AppState.token),
+          Api.call('getProducts', AppState.token, { activeOnly: true })
+        ]);
+        Views.Suppliers.list = res[0] || [];
+        var purchases = res[1] || [];
+        AppState.products = res[2] || [];
+
+        document.getElementById('sup-list').innerHTML = Views.Suppliers.list.length
+          ? Views.Suppliers.list.map(function(s) {
+              return '<div class="p-3 bg-surface-50 rounded-xl border border-surface-200 flex justify-between items-center">' +
+                '<div><strong class="text-slate-900">' + Formatters.esc(s.name) + '</strong><span class="block text-[10px] text-slate-500">' + Formatters.esc((s.dialCode || '') + s.phone) + '</span></div>' +
+                '<div class="text-right"><span class="text-[10px] text-slate-400 block">Payable</span><strong class="text-amber-700 num-tabular">' + Formatters.money(s.balance) + '</strong></div>' +
+              '</div>';
+            }).join('')
+          : '<p class="text-slate-400 py-6 text-center">No suppliers added yet.</p>';
+
+        document.getElementById('pur-list').innerHTML = purchases.length
+          ? purchases.map(function(po) {
+              return '<div class="p-3 bg-surface-50 rounded-xl border border-surface-200 flex justify-between items-center">' +
+                '<div><strong class="font-mono text-slate-900">' + Formatters.esc(po.billNumber) + '</strong> ' + UI.statusPill(po.paymentStatus) +
+                '<span class="block text-[10px] text-slate-500 mt-0.5">' + Formatters.dateShort(po.purchaseDate) + '</span></div>' +
+                '<div class="text-right"><strong class="text-slate-900 num-tabular">' + Formatters.money(po.grandTotal) + '</strong>' +
+                (Number(po.dueAmount) > 0 ? ('<span class="block text-[10px] text-red-600">Due: ' + Formatters.money(po.dueAmount) + '</span>') : '') + '</div>' +
+              '</div>';
+            }).join('')
+          : '<p class="text-slate-400 py-6 text-center">No purchase entries recorded yet.</p>';
+      } catch (e) {}
+    },
+
+    openSupplierModal: function() {
+      var defDial = (AppState.shop && AppState.shop.dialCode) || '+1';
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Add Supplier / Distributor</h3>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Agency / Supplier Name *</label><input id="nsup-name" class="sd-input" placeholder="e.g. Metro Cash &amp; Carry"></div>' +
+          '<div class="grid grid-cols-3 gap-2">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Dial</label><select id="nsup-dial" class="sd-input">' + Formatters.dialCodeOptionsHtml(defDial) + '</select></div>' +
+            '<div class="col-span-2"><label class="block font-bold text-slate-700 mb-1">Phone *</label><input id="nsup-phone" type="tel" class="sd-input"></div>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Contact Person</label><input id="nsup-person" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Tax ID (optional)</label><input id="nsup-tax" class="sd-input"></div>' +
+          '</div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Suppliers.saveSupplier()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Save Supplier</button></div>' +
+        '</div>'
+      );
+    },
+
+    saveSupplier: async function() {
+      var name = document.getElementById('nsup-name').value.trim();
+      var phone = document.getElementById('nsup-phone').value.trim();
+      if (!name || !phone) { UI.toast('Name and phone required.', 'error'); return; }
+      try {
+        await Api.call('createSupplier', AppState.token, {
+          name: name,
+          dialCode: document.getElementById('nsup-dial').value,
+          phone: phone,
+          contactPerson: document.getElementById('nsup-person').value.trim(),
+          taxId: document.getElementById('nsup-tax').value.trim()
+        });
+        UI.closeModal();
+        UI.toast('Supplier added.', 'success');
+        Views.Suppliers.render();
+      } catch (e) {}
+    },
+
+    openPurchaseModal: async function() {
+      if (!Views.Suppliers.list.length) {
+        try { Views.Suppliers.list = await Api.call('getSuppliers', AppState.token); } catch (e) {}
+      }
+      if (!AppState.products.length) {
+        try { AppState.products = await Api.call('getProducts', AppState.token, { activeOnly: true }); } catch (e) {}
+      }
+      if (!Views.Suppliers.list.length || !AppState.products.length) {
+        UI.toast('Add at least one Supplier and one Product first.', 'error');
+        return;
+      }
+
+      var supOpts = Views.Suppliers.list.map(function(s) {
+        return '<option value="' + Formatters.esc(s.supplierId) + '">' + Formatters.esc(s.name) + '</option>';
+      }).join('');
+      var prodOpts = AppState.products.map(function(p) {
+        return '<option value="' + Formatters.esc(p.productId) + '">' + Formatters.esc(p.name) + '</option>';
+      }).join('');
+
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Record Purchase Entry (Restock)</h3>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Supplier *</label><select id="po-sup" class="sd-input">' + supOpts + '</select></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Vendor Bill No *</label><input id="po-bill" class="sd-input" placeholder="INV-1001"></div>' +
+          '</div>' +
+          '<div class="p-3 bg-surface-50 rounded-xl border border-surface-200 space-y-2">' +
+            '<label class="block font-bold text-slate-700">Restocked Product Line</label>' +
+            '<select id="po-prod" class="sd-input">' + prodOpts + '</select>' +
+            '<div class="grid grid-cols-2 gap-2">' +
+              '<input id="po-qty" type="number" min="1" value="10" placeholder="Qty" class="sd-input">' +
+              '<input id="po-cost" type="number" step="0.01" placeholder="Unit Cost" class="sd-input">' +
+            '</div>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Paid Amount</label><input id="po-paid" type="number" step="0.01" value="0" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Method</label><select id="po-method" class="sd-input"><option>CASH</option><option>UPI</option><option>BANK_TRANSFER</option></select></div>' +
+          '</div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Suppliers.submitPurchase()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Record &amp; Restock</button></div>' +
+        '</div>'
+      );
+    },
+
+    submitPurchase: async function() {
+      var qty = Number(document.getElementById('po-qty').value);
+      var cost = Number(document.getElementById('po-cost').value);
+      var billNumber = document.getElementById('po-bill').value.trim();
+      if (!billNumber || !(qty > 0) || isNaN(cost)) {
+        UI.toast('Enter bill number, quantity, and unit cost.', 'error');
+        return;
+      }
+      try {
+        await Api.call('recordPurchaseOrder', AppState.token, {
+          supplierId: document.getElementById('po-sup').value,
+          billNumber: billNumber,
+          paidAmount: Number(document.getElementById('po-paid').value) || 0,
+          paymentMethod: document.getElementById('po-method').value,
+          items: [{ productId: document.getElementById('po-prod').value, quantity: qty, unitCost: cost, taxRate: 0 }]
+        });
+        UI.closeModal();
+        UI.toast('Stock replenished successfully.', 'success');
+        if (window.location.hash.indexOf('/suppliers') !== -1) Views.Suppliers.render();
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     7. DIGITAL KHATA / CUSTOMER CREDIT LEDGER (/customers)
+     ========================================================================== */
+  Views.Customers = {
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="space-y-4 fade-in">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<div><h2 class="text-base font-bold text-slate-900">Digital Khata / Customer Credit Ledger</h2><p class="text-xs text-slate-500">Track balances, record repayments &amp; send polite WhatsApp reminders</p></div>' +
+          '<button onclick="Views.Customers.openModal()" class="px-3.5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">+ Add Customer</button>' +
+        '</div>' +
+        '<div id="customer-list-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">' + UI.skeletonCards(3) + '</div>' +
+      '</div>';
+
+      try {
+        var custs = await Api.call('getCustomers', AppState.token);
+        AppState.customers = custs || [];
+        var grid = document.getElementById('customer-list-grid');
+        if (!custs.length) {
+          grid.innerHTML = '<div class="col-span-full">' + UI.emptyState('users', 'No Khata customers yet', 'Add regular customers to track credit sales and send polite reminders.', '<button onclick="Views.Customers.openModal()" class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-bold">+ Add Customer</button>') + '</div>';
+          return;
+        }
+        grid.innerHTML = custs.map(function(c) {
+          var bal = Number(c.currentBalance) || 0;
+          return '<div class="sd-card p-4 flex flex-col justify-between">' +
+            '<div>' +
+              '<div class="flex items-center justify-between"><h4 class="text-xs font-bold text-slate-900">' + Formatters.esc(c.name) + '</h4>' +
+              '<span class="text-xs font-black num-tabular ' + (bal > 0 ? 'text-amber-700' : 'text-emerald-700') + '">Due: ' + Formatters.money(bal) + '</span></div>' +
+              '<p class="text-[11px] text-slate-500 mt-1">' + Formatters.esc((c.dialCode || '') + ' ' + c.phone) + '</p>' +
+            '</div>' +
+            '<div class="mt-4 pt-3 border-t border-surface-100 flex items-center justify-between">' +
+              '<button onclick="Views.Customers.viewLedger(\'' + Formatters.esc(c.customerId) + '\')" class="text-xs font-bold text-brand-700 hover:underline">Statement →</button>' +
+              '<div class="flex items-center gap-1.5">' +
+                '<button onclick="Views.Customers.recordPayment(\'' + Formatters.esc(c.customerId) + '\')" class="px-2.5 py-1 rounded-lg bg-surface-100 hover:bg-surface-200 text-xs font-bold text-slate-800">Pay</button>' +
+                '<button onclick="Views.Customers.sendReminder(\'' + Formatters.esc(c.customerId) + '\')" title="WhatsApp Reminder" class="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100"><i data-lucide="message-circle" class="w-4 h-4"></i></button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+        if (window.lucide) lucide.createIcons();
+      } catch (e) {}
+    },
+
+    openModal: function() {
+      var defDial = (AppState.shop && AppState.shop.dialCode) || '+1';
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Add Customer to Khata</h3>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Customer Full Name *</label><input id="nc-name" class="sd-input" placeholder="Full Name"></div>' +
+          '<div class="grid grid-cols-3 gap-2">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Dial</label><select id="nc-dial" class="sd-input">' + Formatters.dialCodeOptionsHtml(defDial) + '</select></div>' +
+            '<div class="col-span-2"><label class="block font-bold text-slate-700 mb-1">WhatsApp Phone *</label><input id="nc-phone" type="tel" class="sd-input"></div>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Opening Balance</label><input id="nc-bal" type="number" step="0.01" value="0" class="sd-input"></div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Customers.submitNew()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Save Customer</button></div>' +
+        '</div>'
+      );
+    },
+
+    submitNew: async function() {
+      var name = document.getElementById('nc-name').value.trim();
+      var phone = document.getElementById('nc-phone').value.trim();
+      if (!name || !phone) { UI.toast('Name and phone required.', 'error'); return; }
+      try {
+        await Api.call('createCustomer', AppState.token, {
+          name: name,
+          dialCode: document.getElementById('nc-dial').value,
+          phone: phone,
+          openingBalance: Number(document.getElementById('nc-bal').value) || 0
+        });
+        UI.closeModal();
+        UI.toast('Customer added.', 'success');
+        Views.Customers.render();
+      } catch (e) {}
+    },
+
+    viewLedger: async function(customerId) {
+      try {
+        var data = await Api.call('getCustomerLedger', AppState.token, customerId);
+        UI.showModal(
+          '<div class="p-6 space-y-4 text-xs">' +
+            '<div class="flex items-center justify-between border-b border-surface-200 pb-3">' +
+              '<div><h3 class="text-sm font-bold text-slate-900">' + Formatters.esc(data.customer.name) + '</h3><p class="text-slate-500">Account Statement</p></div>' +
+              '<strong class="text-sm font-black text-amber-700 num-tabular">Balance: ' + Formatters.money(data.customer.currentBalance) + '</strong>' +
+            '</div>' +
+            '<div class="max-h-72 overflow-y-auto divide-y divide-surface-100">' +
+              (data.timeline.length ? data.timeline.map(function(t) {
+                return '<div class="py-2.5 flex justify-between"><div><strong>' + Formatters.esc(t.type) + '</strong> (' + Formatters.esc(t.ref) + ')<span class="block text-[10px] text-slate-400">' + Formatters.dateTime(t.date) + '</span></div>' +
+                  '<div class="text-right font-bold num-tabular ' + (t.net > 0 ? 'text-red-600' : 'text-emerald-700') + '">' + (t.net > 0 ? '+' : '') + Formatters.money(t.net) + '</div></div>';
+              }).join('') : '<p class="py-8 text-center text-slate-400">No ledger entries yet.</p>') +
+            '</div>' +
+            '<div class="flex justify-end"><button onclick="UI.closeModal()" class="px-4 py-2 rounded-xl bg-surface-100 font-bold">Close</button></div>' +
+          '</div>'
+        );
+      } catch (e) {}
+    },
+
+    recordPayment: function(customerId) {
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Record Credit Repayment</h3>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Amount Received *</label><input id="pay-amt" type="number" step="0.01" class="sd-input font-bold"></div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Method</label><select id="pay-mode" class="sd-input"><option>CASH</option><option>UPI</option><option>CARD</option><option>BANK_TRANSFER</option></select></div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Customers.submitPayment(\'' + Formatters.esc(customerId) + '\')" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Save Repayment</button></div>' +
+        '</div>'
+      );
+    },
+
+    submitPayment: async function(customerId) {
+      var amt = Number(document.getElementById('pay-amt').value);
+      if (!(amt > 0)) { UI.toast('Enter positive payment amount.', 'error'); return; }
+      try {
+        var res = await Api.call('recordCustomerPayment', AppState.token, { customerId: customerId, amount: amt, method: document.getElementById('pay-mode').value });
+        UI.closeModal();
+        UI.toast('Payment recorded.', 'success');
+        if (res.whatsAppShareUrl) window.open(res.whatsAppShareUrl, '_blank');
+        Views.Customers.render();
+      } catch (e) {}
+    },
+
+    sendReminder: async function(customerId) {
+      try {
+        var res = await Api.call('generateKhataReminderMessage', AppState.token, customerId);
+        window.open(res.url, '_blank');
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     8. FINANCIAL & CUSTOMER REPORTS (/reports)
+     ========================================================================== */
+  Views.Reports = {
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="space-y-5 fade-in">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<h2 class="text-base font-bold text-slate-900">Sales &amp; Credit Analytics</h2>' +
+          '<div class="flex flex-wrap gap-2 text-xs">' +
+            '<input id="rep-start" type="date" class="sd-input w-36 py-1.5">' +
+            '<input id="rep-end" type="date" class="sd-input w-36 py-1.5">' +
+            '<select id="rep-method" class="sd-input w-32 py-1.5"><option value="">All Modes</option><option value="CASH">CASH</option><option value="UPI">UPI</option><option value="CARD">CARD</option><option value="CREDIT">CREDIT</option></select>' +
+            '<button onclick="Views.Reports.load()" class="px-4 py-1.5 rounded-xl bg-brand-700 text-white font-bold">Filter</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="rep-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-4">' + UI.skeletonCards(4) + '</div>' +
+        '<div class="sd-card p-5"><h3 class="text-xs font-bold uppercase text-slate-700 mb-3">Recent Invoices</h3><div id="rep-invoices" class="text-xs"></div></div>' +
+      '</div>';
+      await Views.Reports.load();
+    },
+
+    load: async function() {
+      try {
+        var rep = await Api.call('getFilteredSalesReport', AppState.token,
+          document.getElementById('rep-start').value || null,
+          document.getElementById('rep-end').value || null,
+          document.getElementById('rep-method').value || null
+        );
+        document.getElementById('rep-kpis').innerHTML = '' +
+          Views.Dashboard.kpiCard('Gross Revenue', Formatters.money(rep.totalRevenue), rep.count + ' invoice(s)', 'bar-chart-3', 'text-brand-700') +
+          Views.Dashboard.kpiCard('Discounts', Formatters.money(rep.totalDiscounts), 'Applied on bills', 'tag', 'text-amber-600') +
+          Views.Dashboard.kpiCard('Taxes Collected', Formatters.money(rep.totalTaxes), 'Invoice tax total', 'percent', 'text-slate-800') +
+          Views.Dashboard.kpiCard('Credit Dues', Formatters.money(rep.totalCreditDue), 'Added to Khata', 'credit-card', 'text-red-600');
+
+        document.getElementById('rep-invoices').innerHTML = rep.invoices.length
+          ? '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-500 border-b"><tr><th class="py-2">Invoice</th><th class="py-2">Date</th><th class="py-2">Mode</th><th class="py-2 text-right">Total</th></tr></thead><tbody class="divide-y divide-surface-100">' +
+            rep.invoices.map(function(s) {
+              return '<tr><td class="py-2 font-mono font-bold">' + Formatters.esc(s.invoiceNumber) + '</td><td class="py-2 text-slate-500">' + Formatters.dateTime(s.saleDate) + '</td><td class="py-2">' + UI.statusPill(s.paymentMethod) + '</td><td class="py-2 text-right font-bold num-tabular">' + Formatters.money(s.grandTotal) + '</td></tr>';
+            }).join('') + '</tbody></table></div>'
+          : '<p class="text-slate-400 py-6 text-center">No invoices match the selected filters.</p>';
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     9. GROWTH HUB: REFERRALS, AI BROADCASTS, STAFF RBAC & RENEWAL (/growth)
+     ========================================================================== */
+  Views.Growth = {
+    _staffMap: {},
+
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="space-y-6 fade-in">' +
+        '<h2 class="text-base font-bold text-slate-900">Growth, Referrals, Staff &amp; Subscription</h2>' +
+        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' +
+          '<div id="growth-ref-card" class="sd-card p-5">' + UI.skeletonCards(1) + '</div>' +
+          '<div id="growth-sub-card" class="sd-card p-5">' + UI.skeletonCards(1) + '</div>' +
+        '</div>' +
+        '<div class="sd-card p-5 space-y-3">' +
+          '<h3 class="text-xs font-bold uppercase text-slate-700">WhatsApp Offer &amp; Festival Broadcast Composer</h3>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">' +
+            '<input id="ai-occasion" class="sd-input" placeholder="Occasion (e.g. Weekend Sale, Diwali, Month-Start)">' +
+            '<select id="ai-lang" class="sd-input"><option>English</option><option>Hindi</option><option>Marathi</option><option>Bengali</option></select>' +
+            '<button onclick="Views.Growth.generateBroadcast()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Generate Message</button>' +
+          '</div>' +
+          '<textarea id="ai-broadcast-out" rows="4" class="sd-input text-xs font-sans" placeholder="Your generated WhatsApp broadcast will appear here..."></textarea>' +
+          '<div class="flex gap-2"><button onclick="Views.Growth.sendBroadcastWA()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Open in WhatsApp →</button></div>' +
+        '</div>' +
+        '<div class="sd-card p-5 space-y-3">' +
+          '<div class="flex items-center justify-between"><h3 class="text-xs font-bold uppercase text-slate-700">Staff Accounts &amp; Permissions</h3>' +
+          '<button onclick="Views.Growth.openStaffModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Add Staff</button></div>' +
+          '<div id="staff-list" class="text-xs"></div>' +
+        '</div>' +
+      '</div>';
+
+      try {
+        var res = await Promise.all([
+          Api.call('getMerchantGrowthSummary', AppState.token),
+          Api.call('getShopStaff', AppState.token)
+        ]);
+        var g = res[0];
+        var staff = res[1] || [];
+        var sym = g.countryPricing ? g.countryPricing.currencySymbol : '$';
+        Views.Growth._staffMap = {};
+
+        document.getElementById('growth-ref-card').innerHTML = '' +
+          '<h3 class="text-xs font-bold uppercase text-brand-700 mb-2">Merchant Referral Program (1 Free Month)</h3>' +
+          '<p class="text-xs text-slate-600">Invite another shop with your code. Both receive 30 free days once their first paid invoice is verified.</p>' +
+          '<div class="mt-3 p-3 bg-surface-50 rounded-xl border border-surface-200 flex items-center justify-between">' +
+            '<div><span class="text-[10px] text-slate-400 block">Your Referral Code</span><strong class="text-base font-mono font-black text-slate-900">' + Formatters.esc(g.referralCode) + '</strong></div>' +
+            '<button onclick="Views.Growth.shareStorefrontModal()" class="px-3 py-1.5 rounded-lg bg-brand-700 text-white text-xs font-bold">Share Link</button>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-500 mt-3">Referrals tracked: <strong>' + g.referrals.length + '</strong> (' + g.referrals.filter(function(r) { return r.status === 'CREDITED'; }).length + ' credited)</p>';
+
+        document.getElementById('growth-sub-card').innerHTML = '' +
+          '<div class="flex items-center justify-between mb-2"><h3 class="text-xs font-bold uppercase text-slate-700">Subscription Plan</h3>' + UI.statusPill(g.subscription ? g.subscription.status : 'TRIAL') + '</div>' +
+          '<p class="text-xs text-slate-600">Days remaining: <strong>' + g.daysRemaining + '</strong> · Plan Rate: <strong>' + Formatters.esc(sym + g.countryPricing.merchantMonthly) + '/mo</strong></p>' +
+          '<p class="text-[11px] text-slate-500 mt-1">' + Formatters.esc(g.paymentInstructions) + '</p>' +
+          '<button onclick="Views.Growth.openPaymentModal(\'' + Formatters.esc(sym) + '\', ' + Number(g.countryPricing.merchantMonthly) + ')" class="mt-4 w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Submit Payment / Renewal Reference</button>';
+
+        document.getElementById('staff-list').innerHTML = staff.length
+          ? staff.map(function(st) {
+              Views.Growth._staffMap[st.userId] = st.permissions || {};
+              return '<div class="py-2.5 border-b border-surface-100 flex flex-wrap items-center justify-between gap-2">' +
+                '<div><strong>' + Formatters.esc(st.fullName) + '</strong> ' + UI.statusPill(st.role) + ' <span class="text-slate-500">' + Formatters.esc((st.dialCode || '') + st.phone) + '</span></div>' +
+                (st.role === 'STAFF'
+                  ? ('<button onclick="Views.Growth.toggleStaffActive(\'' + Formatters.esc(st.userId) + '\', ' + (!st.isActive) + ')" class="text-xs font-bold ' + (st.isActive ? 'text-red-600' : 'text-emerald-700') + '">' + (st.isActive ? 'Deactivate' : 'Activate') + '</button>')
+                  : '<span class="text-[10px] text-slate-400">Owner</span>') +
+              '</div>';
+            }).join('')
+          : '<p class="text-slate-400">No staff accounts created.</p>';
+      } catch (e) {}
+    },
+
+    shareStorefrontModal: function() {
+      var base = AppState.canonicalUrl || window.location.href.split('#')[0];
+      var shopSlug = AppState.shop ? (AppState.shop.slug || AppState.shop.shopId) : '';
+      var url = base + '?s=' + encodeURIComponent(shopSlug);
+      UI.showModal(
+        '<div class="p-6 text-center space-y-3 text-xs">' +
+          '<h3 class="text-sm font-black text-slate-900">Share Your Branded Storefront</h3>' +
+          '<input readonly value="' + Formatters.esc(url) + '" class="sd-input font-mono text-center font-bold bg-surface-50">' +
+          '<div class="grid grid-cols-2 gap-2">' +
+            '<a target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent('Order directly from ' + (AppState.shop ? AppState.shop.name : 'our store') + ': ' + url) + '" class="py-2.5 rounded-xl bg-emerald-600 text-white font-bold">WhatsApp</a>' +
+            '<button onclick="navigator.clipboard.writeText(\'' + Formatters.esc(url) + '\'); UI.toast(\'Link copied!\', \'success\');" class="py-2.5 rounded-xl bg-surface-100 font-bold text-slate-800">Copy Link</button>' +
+          '</div>' +
+          '<button onclick="Views.Growth.openPrintableCatalog(\'' + Formatters.esc(shopSlug) + '\')" class="w-full py-2.5 rounded-xl bg-amber-600 text-white font-bold">Generate Printable A4 PDF Catalog →</button>' +
+        '</div>'
+      );
+    },
+
+    openPrintableCatalog: function(slug) {
+      UI.toast('Preparing A4 PDF catalog...', 'info');
+      google.script.run.withSuccessHandler(function(html) {
+        var w = window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank');
+        if (!w) UI.toast('Allow pop-ups to open the PDF catalog.', 'error');
+      }).generateStoreCatalogHtml(slug);
+    },
+
+    generateBroadcast: async function() {
+      try {
+        var res = await Api.call('generateMarketingCopyAI', AppState.token, {
+          occasion: document.getElementById('ai-occasion').value.trim(),
+          language: document.getElementById('ai-lang').value,
+          items: (AppState.products || []).slice(0, 4).map(function(p) { return p.name; })
+        });
+        document.getElementById('ai-broadcast-out').value = res.message;
+        UI.toast('Broadcast copy generated (' + res.source + ').', 'success');
+      } catch (e) {}
+    },
+
+    sendBroadcastWA: function() {
+      var txt = document.getElementById('ai-broadcast-out').value.trim();
+      if (!txt) { UI.toast('Generate or write a message first.', 'error'); return; }
+      window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+    },
+
+    openPaymentModal: function(sym, defaultAmt) {
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Submit Subscription Payment Reference</h3>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Mode</label><select id="sub-mode" class="sd-input"><option>UPI</option><option>BANK_TRANSFER</option><option>CASH</option><option>PAYMENT_LINK</option></select></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Amount (' + Formatters.esc(sym) + ')</label><input id="sub-amt" type="number" value="' + defaultAmt + '" class="sd-input font-bold"></div>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Transaction / UTR / Receipt Ref *</label><input id="sub-ref" class="sd-input" placeholder="e.g. UTR42910394 or Cash Receipt #12"></div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Growth.submitPayment()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Submit for Verification</button></div>' +
+        '</div>'
+      );
+    },
+
+    submitPayment: async function() {
+      var ref = document.getElementById('sub-ref').value.trim();
+      if (!ref) { UI.toast('Reference ID is required.', 'error'); return; }
+      try {
+        await Api.call('submitSubscriptionPaymentClaim', AppState.token, {
+          paymentMode: document.getElementById('sub-mode').value,
+          amount: Number(document.getElementById('sub-amt').value) || 0,
+          paymentRef: ref,
+          billingCycle: 'MONTHLY'
+        });
+        UI.closeModal();
+        UI.toast('Payment submitted for Admin verification.', 'success');
+        Views.Growth.render();
+      } catch (e) {}
+    },
+
+    openStaffModal: function() {
+      var defDial = (AppState.shop && AppState.shop.dialCode) || '+1';
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Create Staff Account</h3>' +
+          '<input id="st-name" class="sd-input" placeholder="Staff Full Name *">' +
+          '<div class="grid grid-cols-3 gap-2"><select id="st-dial" class="sd-input">' + Formatters.dialCodeOptionsHtml(defDial) + '</select><input id="st-phone" type="tel" class="sd-input col-span-2" placeholder="Phone *"></div>' +
+          '<input id="st-pin" type="password" maxlength="6" class="sd-input" placeholder="4–6 Digit PIN *">' +
+          '<div class="grid grid-cols-2 gap-2 pt-1">' +
+            '<label class="flex items-center gap-1.5"><input id="st-bill" type="checkbox" checked> POS Billing</label>' +
+            '<label class="flex items-center gap-1.5"><input id="st-prod" type="checkbox"> Edit Products</label>' +
+            '<label class="flex items-center gap-1.5"><input id="st-stk" type="checkbox"> Adjust Stock</label>' +
+            '<label class="flex items-center gap-1.5"><input id="st-khata" type="checkbox"> Manage Khata</label>' +
+            '<label class="flex items-center gap-1.5"><input id="st-pur" type="checkbox"> Purchases</label>' +
+            '<label class="flex items-center gap-1.5"><input id="st-rep" type="checkbox"> Reports</label>' +
+          '</div>' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Growth.saveStaff()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Create Staff</button></div>' +
+        '</div>'
+      );
+    },
+
+    saveStaff: async function() {
+      try {
+        await Api.call('createStaffUser', AppState.token, {
+          fullName: document.getElementById('st-name').value.trim(),
+          dialCode: document.getElementById('st-dial').value,
+          phone: document.getElementById('st-phone').value.trim(),
+          pin: document.getElementById('st-pin').value.trim(),
+          canBill: document.getElementById('st-bill').checked,
+          canModifyProducts: document.getElementById('st-prod').checked,
+          canAdjustStock: document.getElementById('st-stk').checked,
+          canManageKhata: document.getElementById('st-khata').checked,
+          canManagePurchases: document.getElementById('st-pur').checked,
+          canViewReports: document.getElementById('st-rep').checked
+        });
+        UI.closeModal();
+        UI.toast('Staff account created.', 'success');
+        Views.Growth.render();
+      } catch (e) {}
+    },
+
+    toggleStaffActive: async function(userId, active) {
+      try {
+        var existing = Views.Growth._staffMap[userId] || {};
+        var payload = {
+          canBill: existing.canBill === true,
+          canModifyProducts: existing.canModifyProducts === true,
+          canAdjustStock: existing.canAdjustStock === true,
+          canViewReports: existing.canViewReports === true,
+          canManageKhata: existing.canManageKhata === true,
+          canManagePurchases: existing.canManagePurchases === true,
+          isActive: active
+        };
+        await Api.call('updateStaffPermissions', AppState.token, userId, payload);
+        UI.toast('Staff status updated.', 'success');
+        Views.Growth.render();
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     10. SHOP SETTINGS & SUPPORT TICKETS (/settings)
+     ========================================================================== */
+  Views.Settings = {
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      vp.innerHTML = '<div class="max-w-3xl space-y-6 fade-in">' +
+        '<h2 class="text-base font-bold text-slate-900">Store Profile, Receipt &amp; Support</h2>' +
+        '<form onsubmit="Views.Settings.saveProfile(event)" id="shop-settings-form" class="sd-card p-6 space-y-4 text-xs">' +
+          UI.skeletonCards(1) +
+        '</form>' +
+        '<div class="sd-card p-6 space-y-3 text-xs">' +
+          '<div class="flex items-center justify-between"><h3 class="text-xs font-bold uppercase text-slate-700">Support Tickets</h3>' +
+          '<button onclick="Views.Settings.openTicketModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold">+ Raise Ticket</button></div>' +
+          '<div id="my-tickets-list"></div>' +
+        '</div>' +
+      '</div>';
+
+      try {
+        var res = await Promise.all([
+          Api.call('getShopProfile', AppState.token),
+          Api.call('getSupportTickets', AppState.token)
+        ]);
+        var s = res[0].shop;
+        var cs = res[0].catalogSettings || {};
+        var tickets = res[1] || [];
+
+        document.getElementById('shop-settings-form').innerHTML = '' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Shop Name</label><input id="set-name" value="' + Formatters.esc(s.name) + '" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Storefront Tagline</label><input id="set-tag" value="' + Formatters.esc(cs.tagline || '') + '" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Currency Symbol</label><input id="set-cur" value="' + Formatters.esc(s.currencySymbol) + '" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Receipt Paper Width</label><select id="set-rcpt" class="sd-input"><option value="80mm" ' + (s.receiptSize === '80mm' ? 'selected' : '') + '>80mm Standard</option><option value="58mm" ' + (s.receiptSize === '58mm' ? 'selected' : '') + '>58mm Portable</option></select></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Tax Label &amp; ID</label><input id="set-taxid" value="' + Formatters.esc(s.taxId || '') + '" placeholder="' + Formatters.esc(s.taxLabel || 'Tax') + ' ID" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">UPI ID / Payment Link</label><input id="set-paylink" value="' + Formatters.esc(s.upiOrPayLink || '') + '" placeholder="upi:// or payment URL" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Min Online Order</label><input id="set-minord" type="number" value="' + (cs.minOrderAmount || 0) + '" class="sd-input"></div>' +
+            '<div><label class="block font-bold text-slate-700 mb-1">Delivery Fee</label><input id="set-delfee" type="number" value="' + (cs.deliveryCharge || 0) + '" class="sd-input"></div>' +
+          '</div>' +
+          '<div><label class="block font-bold text-slate-700 mb-1">Store Address</label><input id="set-addr" value="' + Formatters.esc(s.address || '') + '" class="sd-input"></div>' +
+          '<button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-700 text-white font-bold">Save Shop Settings</button>';
+
+        document.getElementById('my-tickets-list').innerHTML = tickets.length
+          ? tickets.map(function(t) {
+              return '<div class="py-2.5 border-b border-surface-100 flex justify-between"><div><strong>' + Formatters.esc(t.subject) + '</strong><span class="block text-[10px] text-slate-400">' + Formatters.esc(t.ticketId) + ' · ' + Formatters.esc(t.resolution || 'Pending') + '</span></div>' + UI.statusPill(t.status) + '</div>';
+            }).join('')
+          : '<p class="text-slate-400">No support tickets raised.</p>';
+      } catch (e) {}
+    },
+
+    saveProfile: async function(e) {
+      e.preventDefault();
+      try {
+        var updated = await Api.call('updateShopProfile', AppState.token, {
+          name: document.getElementById('set-name').value.trim(),
+          currencySymbol: document.getElementById('set-cur').value.trim() || '$',
+          receiptSize: document.getElementById('set-rcpt').value,
+          taxId: document.getElementById('set-taxid').value.trim(),
+          upiOrPayLink: document.getElementById('set-paylink').value.trim(),
+          address: document.getElementById('set-addr').value.trim(),
+          catalogSettings: {
+            displayName: document.getElementById('set-name').value.trim(),
+            tagline: document.getElementById('set-tag').value.trim(),
+            minOrderAmount: Number(document.getElementById('set-minord').value) || 0,
+            deliveryCharge: Number(document.getElementById('set-delfee').value) || 0,
+            deliveryEnabled: true,
+            isActive: true
+          }
+        });
+        AppState.shop = updated;
+        SafeStorage.setItem('sd_shop', JSON.stringify(updated));
+        UI.toast('Settings saved.', 'success');
+      } catch (e2) {}
+    },
+
+    openTicketModal: function() {
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Submit Support Ticket</h3>' +
+          '<select id="tck-cat" class="sd-input"><option>BILLING</option><option>STOREFRONT</option><option>SUBSCRIPTION</option><option>HARDWARE</option></select>' +
+          '<input id="tck-sub" class="sd-input" placeholder="Short summary *">' +
+          '<textarea id="tck-desc" rows="3" class="sd-input" placeholder="Describe the issue..."></textarea>' +
+          '<div class="flex justify-end gap-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.Settings.submitTicket()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Submit Ticket</button></div>' +
+        '</div>'
+      );
+    },
+
+    submitTicket: async function() {
+      var sub = document.getElementById('tck-sub').value.trim();
+      if (!sub) return;
+      try {
+        await Api.call('submitSupportTicket', AppState.token, {
+          category: document.getElementById('tck-cat').value,
+          subject: sub,
+          description: document.getElementById('tck-desc').value.trim()
+        });
+        UI.closeModal();
+        UI.toast('Ticket submitted.', 'success');
+        Views.Settings.render();
+      } catch (e) {}
+    }
+  };
+
+  /* ==========================================================================
+     11. PLATFORM SUPER-ADMIN, COUNTRY PRICING, SALES CRM & OPS (/superadmin)
+     ========================================================================== */
+  Views.SuperAdmin = {
+    activeTab: 'OVERVIEW',
+    render: async function() {
+      App.ensureNav();
+      var vp = document.getElementById('app-viewport');
+      var tabs = [
+        { id: 'OVERVIEW', label: 'Overview & Simulator' },
+        { id: 'SUBS', label: 'Subscriptions & Approvals' },
+        { id: 'PRICING', label: 'Country Pricing Settings' },
+        { id: 'CRM', label: 'Internal Sales CRM' },
+        { id: 'OPS', label: 'Tickets, Logs & Backups' }
+      ];
+
+      vp.innerHTML = '<div class="space-y-5 fade-in">' +
+        '<div class="bg-surface-900 text-white p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">' +
+          '<div><h2 class="text-lg font-display font-black">ShopDigitize™ Platform Command Centre</h2><p class="text-xs text-slate-400">Global operations, multi-currency MRR, CRM &amp; governance</p></div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            tabs.map(function(t) {
+              var on = Views.SuperAdmin.activeTab === t.id;
+              return '<button onclick="Views.SuperAdmin.switchTab(\'' + t.id + '\')" class="px-3 py-1.5 rounded-lg text-xs font-bold ' + (on ? 'bg-brand-600 text-white' : 'bg-surface-800 text-slate-300 hover:bg-surface-700') + '">' + t.label + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div id="admin-tab-body">' + UI.skeletonCards(3) + '</div>' +
+      '</div>';
+
+      await Views.SuperAdmin.loadTab();
+    },
+
+    switchTab: function(tab) {
+      Views.SuperAdmin.activeTab = tab;
+      Views.SuperAdmin.render();
+    },
+
+    loadTab: async function() {
+      var body = document.getElementById('admin-tab-body');
+      var tab = Views.SuperAdmin.activeTab;
+
+      try {
+        if (tab === 'OVERVIEW') {
+          var d = await Api.call('getPlatformAdminDashboard', AppState.token);
+          var mrrLines = Object.keys(d.mrrByCurrency || {}).map(function(cur) {
+            return cur + ' ' + Number(d.mrrByCurrency[cur]).toFixed(2);
+          }).join(' | ') || '0.00';
+
+          body.innerHTML = '' +
+            (d.killAlertTriggered ? '<div class="p-4 rounded-xl bg-red-600 text-white text-xs font-black mb-4">ALERT: ' + Formatters.esc(d.alertMessage) + '</div>' : '') +
+            '<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">' +
+              Views.Dashboard.kpiCard('Paying Subscriptions', String(d.activePayingSubs), d.pendingVerifySubs + ' awaiting verification', 'check-circle', 'text-brand-700') +
+              Views.Dashboard.kpiCard('MRR by Currency', mrrLines, 'Grouped safely by currency', 'dollar-sign', 'text-slate-900') +
+              Views.Dashboard.kpiCard('Monthly Churn Rate', d.monthlyChurnRate + '%', d.churnedCount + ' churned / suspended', 'activity', d.killAlertTriggered ? 'text-red-600' : 'text-emerald-700') +
+              Views.Dashboard.kpiCard('Trials & Agents', d.trialSubs + ' trials', d.activeAgents + ' active LocalStore agents', 'users', 'text-amber-600') +
+            '</div>' +
+            '<div class="sd-card p-5 mt-5">' +
+              '<h3 class="text-xs font-bold uppercase text-slate-700 mb-3">Weekly 90-Day Pilot &amp; Funnel Metrics</h3>' +
+              '<div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">' +
+                '<div class="p-3 bg-surface-50 rounded-xl"><span class="text-slate-500 block">Demos Done</span><strong class="text-lg font-black">' + d.weeklyTargets.demosDone + '</strong></div>' +
+                '<div class="p-3 bg-surface-50 rounded-xl"><span class="text-slate-500 block">Trial → Paid %</span><strong class="text-lg font-black">' + d.weeklyTargets.trialToPaidRatePct + '%</strong></div>' +
+                '<div class="p-3 bg-surface-50 rounded-xl"><span class="text-slate-500 block">Orders / Shop</span><strong class="text-lg font-black">' + d.weeklyTargets.ordersPerShop + '</strong></div>' +
+                '<div class="p-3 bg-surface-50 rounded-xl"><span class="text-slate-500 block">Bills / Shop</span><strong class="text-lg font-black">' + d.weeklyTargets.billsPerShop + '</strong></div>' +
+                '<div class="p-3 bg-surface-50 rounded-xl"><span class="text-slate-500 block">Shops / Agent</span><strong class="text-lg font-black">' + d.weeklyTargets.shopsPerAgent + '</strong></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="sd-card p-5 mt-5 space-y-3 text-xs">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div><h3 class="font-bold uppercase text-slate-700">12-Month Scenario Simulator</h3><p class="text-[11px] text-slate-400">Illustrative arithmetic model only — not a financial forecast or guarantee.</p></div>' +
+                '<button onclick="Views.SuperAdmin.runSimulator()" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Run Scenario</button>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">' +
+                '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Starting Shops</label><input id="sim-start" type="number" value="25" class="sd-input py-1.5"></div>' +
+                '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">New Shops / Mo</label><input id="sim-new" type="number" value="15" class="sd-input py-1.5"></div>' +
+                '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">ARPU</label><input id="sim-arpu" type="number" value="299" class="sd-input py-1.5"></div>' +
+                '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Monthly Churn %</label><input id="sim-churn" type="number" step="0.5" value="5" class="sd-input py-1.5"></div>' +
+              '</div>' +
+              '<div id="sim-output" class="overflow-x-auto"></div>' +
+            '</div>';
+        } else if (tab === 'SUBS') {
+          var dir = await Api.call('getAdminDirectory', AppState.token);
+          body.innerHTML = '<div class="sd-card p-5 overflow-x-auto text-xs">' +
+            '<h3 class="font-bold uppercase text-slate-700 mb-3">Subscriptions &amp; Payment Verification</h3>' +
+            '<table class="w-full text-left"><thead class="border-b text-slate-500"><tr><th class="py-2">Sub ID</th><th class="py-2">Entity</th><th class="py-2">Status</th><th class="py-2">Ref / Mode</th><th class="py-2">Ends</th><th class="py-2 text-right">Action</th></tr></thead>' +
+            '<tbody class="divide-y divide-surface-100">' +
+              dir.subscriptions.map(function(sb) {
+                return '<tr><td class="py-2 font-mono">' + Formatters.esc(sb.subscriptionId) + '</td>' +
+                  '<td class="py-2">' + Formatters.esc(sb.entityType + ': ' + sb.shopId) + '</td>' +
+                  '<td class="py-2">' + UI.statusPill(sb.status) + '</td>' +
+                  '<td class="py-2">' + Formatters.esc((sb.paymentMode || '') + ' ' + (sb.paymentRef || '')) + '</td>' +
+                  '<td class="py-2">' + Formatters.dateShort(sb.endDate) + '</td>' +
+                  '<td class="py-2 text-right"><button onclick="Views.SuperAdmin.openApproveModal(\'' + Formatters.esc(sb.subscriptionId) + '\')" class="px-3 py-1 rounded-lg bg-brand-700 text-white font-bold">Verify / Extend</button></td></tr>';
+              }).join('') +
+            '</tbody></table></div>';
+        } else if (tab === 'PRICING') {
+          var cfg = (AppState.publicConfig && AppState.publicConfig.countryPricing) || {};
+          Views.SuperAdmin._pricingDraft = JSON.parse(JSON.stringify(cfg));
+          body.innerHTML = '<div class="sd-card p-5 space-y-4 text-xs">' +
+            '<div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-bold uppercase text-slate-700">Dynamic Country Pricing (Stored in Settings)</h3><p class="text-slate-500">Update merchant/agent fees &amp; bounties per country anytime.</p></div>' +
+            '<button onclick="Views.SuperAdmin.savePricing()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Save All Country Prices</button></div>' +
+            '<div class="overflow-x-auto"><table class="w-full text-left"><thead class="border-b text-slate-500"><tr><th class="py-2">Country</th><th class="py-2">Currency</th><th class="py-2">Merchant/Mo</th><th class="py-2">Agent/Mo</th><th class="py-2">Agent Bounty</th><th class="py-2">Trial Days</th></tr></thead>' +
+            '<tbody class="divide-y divide-surface-100">' +
+              Object.keys(cfg).map(function(code) {
+                var r = cfg[code];
+                return '<tr><td class="py-2 font-bold">' + Formatters.esc(code) + '</td><td class="py-2">' + Formatters.esc(r.currencyCode + ' (' + r.currencySymbol + ')') + '</td>' +
+                  '<td class="py-2"><input type="number" value="' + r.merchantMonthly + '" onchange="Views.SuperAdmin._pricingDraft[\'' + code + '\'].merchantMonthly=Number(this.value)" class="sd-input w-24 py-1"></td>' +
+                  '<td class="py-2"><input type="number" value="' + r.agentMonthly + '" onchange="Views.SuperAdmin._pricingDraft[\'' + code + '\'].agentMonthly=Number(this.value)" class="sd-input w-24 py-1"></td>' +
+                  '<td class="py-2"><input type="number" value="' + r.agentBounty + '" onchange="Views.SuperAdmin._pricingDraft[\'' + code + '\'].agentBounty=Number(this.value)" class="sd-input w-24 py-1"></td>' +
+                  '<td class="py-2"><input type="number" value="' + r.trialDays + '" onchange="Views.SuperAdmin._pricingDraft[\'' + code + '\'].trialDays=Number(this.value)" class="sd-input w-20 py-1"></td></tr>';
+              }).join('') +
+            '</tbody></table></div></div>';
+        } else if (tab === 'CRM') {
+          var leads = await Api.call('getCrmPipeline', AppState.token);
+          body.innerHTML = '<div class="space-y-4 text-xs">' +
+            '<div class="flex flex-wrap justify-between gap-2"><button onclick="Views.SuperAdmin.openNewLeadModal()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">+ Log Field Lead</button>' +
+            '<button onclick="Views.SuperAdmin.loadCrmInsights()" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Analyze Objections (AI / Summary)</button></div>' +
+            '<div id="crm-ai-box"></div>' +
+            '<div class="sd-card p-4 overflow-x-auto"><table class="w-full text-left"><thead class="border-b text-slate-500"><tr><th class="py-2">Shop</th><th class="py-2">Contact</th><th class="py-2">Location</th><th class="py-2">Stage</th><th class="py-2">Objection / Notes</th></tr></thead>' +
+            '<tbody class="divide-y divide-surface-100">' +
+              leads.map(function(l) {
+                return '<tr><td class="py-2 font-bold">' + Formatters.esc(l.shopName) + '</td>' +
+                  '<td class="py-2">' + Formatters.esc(l.ownerName + ' (' + (l.dialCode || '') + l.phone + ')') + '</td>' +
+                  '<td class="py-2">' + Formatters.esc([l.locality, l.city, l.countryCode].filter(Boolean).join(', ')) + '</td>' +
+                  '<td class="py-2"><select onchange="Views.SuperAdmin.updateLeadStage(\'' + Formatters.esc(l.leadId) + '\', this.value)" class="sd-input py-1 w-32">' +
+                    ['PROSPECT', 'CONTACTED', 'DEMO', 'TRIAL', 'ONBOARDING', 'PAYING', 'RETAINED', 'LOST'].map(function(st) {
+                      return '<option value="' + st + '" ' + (l.stage === st ? 'selected' : '') + '>' + st + '</option>';
+                    }).join('') +
+                  '</select></td>' +
+                  '<td class="py-2 text-slate-500">' + Formatters.esc(l.lostReason || l.notes || '—') + '</td></tr>';
+              }).join('') +
+            '</tbody></table></div></div>';
+        } else if (tab === 'OPS') {
+          var ops = await Promise.all([
+            Api.call('getAutomationStatus', AppState.token),
+            Api.call('getAuditLogs', AppState.token, 25),
+            Api.call('getSupportTickets', AppState.token)
+          ]);
+          var auto = ops[0];
+          var logs = ops[1] || [];
+          var tcks = ops[2] || [];
+          body.innerHTML = '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">' +
+            '<div class="sd-card p-5 space-y-3"><h3 class="font-bold uppercase text-slate-700">Triggers &amp; Drive Backups</h3>' +
+              '<div class="flex gap-2"><button onclick="Views.SuperAdmin.installTriggers()" class="px-3 py-2 rounded-xl bg-brand-700 text-white font-bold">Install/Verify Triggers</button>' +
+              '<button onclick="Views.SuperAdmin.runBackupNow()" class="px-3 py-2 rounded-xl bg-slate-900 text-white font-bold">Backup to Drive Now</button></div>' +
+              '<p class="text-slate-500">Active Triggers: <strong>' + auto.triggers.length + '</strong></p>' +
+              '<div class="space-y-1">' + auto.recentBackups.map(function(b) {
+                return '<div class="flex justify-between p-2 bg-surface-50 rounded-lg"><a href="' + Formatters.esc(b.url) + '" target="_blank" class="font-mono text-brand-700 underline">' + Formatters.esc(b.name) + '</a><span>' + Formatters.dateShort(b.createdAt) + '</span></div>';
+              }).join('') + '</div>' +
+            '</div>' +
+            '<div class="sd-card p-5 space-y-3"><h3 class="font-bold uppercase text-slate-700">Support Tickets</h3>' +
+              (tcks.length ? tcks.map(function(t) {
+                return '<div class="p-2.5 bg-surface-50 rounded-xl flex justify-between items-center"><div><strong>' + Formatters.esc(t.subject) + '</strong><span class="block text-[10px] text-slate-400">' + Formatters.esc(t.shopId) + '</span></div>' +
+                  (t.status === 'OPEN' ? ('<button onclick="Views.SuperAdmin.resolveTicket(\'' + Formatters.esc(t.ticketId) + '\')" class="px-2.5 py-1 rounded-lg bg-brand-700 text-white font-bold">Resolve</button>') : UI.statusPill(t.status)) + '</div>';
+              }).join('') : '<p class="text-slate-400">No support tickets.</p>') +
+            '</div>' +
+            '<div class="lg:col-span-2 sd-card p-5"><h3 class="font-bold uppercase text-slate-700 mb-3">Recent Security &amp; Admin Audit Logs</h3><div class="max-h-64 overflow-y-auto divide-y divide-surface-100">' +
+              logs.map(function(lg) {
+                return '<div class="py-2 flex justify-between"><span><strong>' + Formatters.esc(lg.action) + '</strong> · ' + Formatters.esc(lg.entity + ' ' + lg.entityId) + '</span><span class="text-slate-400">' + Formatters.dateTime(lg.timestamp) + '</span></div>';
+              }).join('') +
+            '</div></div>' +
+          '</div>';
+        }
+      } catch (e) {}
+    },
+
+    runSimulator: async function() {
+      try {
+        var res = await Api.call('simulateSaaSRevenue', AppState.token, {
+          startingShops: Number(document.getElementById('sim-start').value) || 0,
+          newShopsPerMonth: Number(document.getElementById('sim-new').value) || 0,
+          arpu: Number(document.getElementById('sim-arpu').value) || 0,
+          churnRatePct: Number(document.getElementById('sim-churn').value) || 0
+        });
+        document.getElementById('sim-output').innerHTML = '<table class="w-full text-left text-[11px]"><thead class="border-b text-slate-500"><tr><th class="py-1.5">Month</th><th class="py-1.5">Paying Shops</th><th class="py-1.5">Churned</th><th class="py-1.5">Illustrative MRR</th><th class="py-1.5">Net Contribution</th></tr></thead><tbody class="divide-y divide-surface-100">' +
+          res.projection.map(function(r) {
+            return '<tr><td class="py-1.5 font-bold">' + Formatters.esc(r.month) + '</td><td>' + r.payingShops + '</td><td>' + r.churnedShops + '</td><td class="font-bold">' + r.mrr.toFixed(2) + '</td><td class="text-brand-700 font-bold">' + r.operatingContribution.toFixed(2) + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      } catch (e) {}
+    },
+
+    openApproveModal: function(subId) {
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Approve &amp; Activate Subscription</h3>' +
+          '<p class="text-slate-500">Verifying first paid invoice automatically settles eligible Referral &amp; Agent Bounties.</p>' +
+          '<div class="grid grid-cols-2 gap-3">' +
+            '<select id="ap-cycle" class="sd-input"><option value="MONTHLY">MONTHLY (+30 days)</option><option value="ANNUAL">ANNUAL (+365 days)</option></select>' +
+            '<input id="ap-amt" type="number" step="0.01" placeholder="Amount Paid" class="sd-input font-bold">' +
+          '</div>' +
+          '<input id="ap-mode" value="UPI" placeholder="Payment Mode (UPI / CASH / BANK)" class="sd-input">' +
+          '<input id="ap-ref" placeholder="Verified Ref / Receipt ID" class="sd-input">' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.SuperAdmin.approveSub(\'' + Formatters.esc(subId) + '\')" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Verify &amp; Activate</button></div>' +
+        '</div>'
+      );
+    },
+
+    approveSub: async function(subId) {
+      try {
+        await Api.call('verifyAndApproveSubscriptionPayment', AppState.token, {
+          subscriptionId: subId,
+          billingCycle: document.getElementById('ap-cycle').value,
+          amountPaid: Number(document.getElementById('ap-amt').value) || 0,
+          paymentMode: document.getElementById('ap-mode').value.trim(),
+          paymentRef: document.getElementById('ap-ref').value.trim()
+        });
+        UI.closeModal();
+        UI.toast('Subscription verified and activated.', 'success');
+        Views.SuperAdmin.loadTab();
+      } catch (e) {}
+    },
+
+    savePricing: async function() {
+      try {
+        var updated = await Api.call('saveCountryPricingConfig', AppState.token, Views.SuperAdmin._pricingDraft);
+        if (AppState.publicConfig) AppState.publicConfig.countryPricing = updated;
+        UI.toast('Global country pricing saved to Settings!', 'success');
+      } catch (e) {}
+    },
+
+    openNewLeadModal: function() {
+      UI.showModal(
+        '<div class="p-6 space-y-3 text-xs">' +
+          '<h3 class="text-sm font-bold text-slate-900">Add CRM Field Lead</h3>' +
+          '<input id="ld-shop" class="sd-input" placeholder="Shop Name *">' +
+          '<input id="ld-owner" class="sd-input" placeholder="Owner Name">' +
+          '<div class="grid grid-cols-3 gap-2"><select id="ld-dial" class="sd-input">' + Formatters.dialCodeOptionsHtml('+91') + '</select><input id="ld-phone" type="tel" class="sd-input col-span-2" placeholder="Phone *"></div>' +
+          '<div class="grid grid-cols-2 gap-2"><input id="ld-loc" class="sd-input" placeholder="Locality"><input id="ld-city" class="sd-input" placeholder="City"></div>' +
+          '<input id="ld-notes" class="sd-input" placeholder="Demo notes / Objections">' +
+          '<div class="flex justify-end gap-2 pt-2"><button onclick="UI.closeModal()" class="px-4 py-2 font-semibold text-slate-600">Cancel</button>' +
+          '<button onclick="Views.SuperAdmin.saveLead()" class="px-4 py-2 rounded-xl bg-brand-700 text-white font-bold">Save Lead</button></div>' +
+        '</div>'
+      );
+    },
+
+    saveLead: async function() {
+      try {
+        await Api.call('createCrmLead', AppState.token, {
+          shopName: document.getElementById('ld-shop').value.trim(),
+          ownerName: document.getElementById('ld-owner').value.trim(),
+          dialCode: document.getElementById('ld-dial').value,
+          phone: document.getElementById('ld-phone').value.trim(),
+          locality: document.getElementById('ld-loc').value.trim(),
+          city: document.getElementById('ld-city').value.trim(),
+          notes: document.getElementById('ld-notes').value.trim()
+        });
+        UI.closeModal();
+        UI.toast('Lead added.', 'success');
+        Views.SuperAdmin.loadTab();
+      } catch (e) {}
+    },
+
+    updateLeadStage: async function(leadId, stage) {
+      var patch = {};
+      if (stage === 'LOST') {
+        var reason = window.prompt('Log objection / lost reason (optional):') || '';
+        patch.lostReason = reason;
+      }
+      try {
+        await Api.call('updateCrmLeadStage', AppState.token, leadId, stage, patch);
+        UI.toast('Lead stage updated to ' + stage, 'success');
+        Views.SuperAdmin.loadTab();
+      } catch (e) {}
+    },
+
+    loadCrmInsights: async function() {
+      try {
+        var res = await Api.call('generateAdminCrmInsightsAI', AppState.token);
+        document.getElementById('crm-ai-box').innerHTML = '<div class="sd-card p-4 bg-brand-50 border-brand-200 text-xs whitespace-pre-line">' + Formatters.esc(res.aiSummary) + '</div>';
+      } catch (e) {}
+    },
+
+    installTriggers: async function() {
+      try {
+        var res = await Api.call('setupAutomatedTriggers', AppState.token);
+        UI.toast('Triggers verified (' + res.installed.length + ' installed).', 'success');
+        Views.SuperAdmin.loadTab();
+      } catch (e) {}
+    },
+
+    runBackupNow: async function() {
+      try {
+        var res = await Api.call('triggerManualBackup', AppState.token);
+        UI.toast('Backup created: ' + res.fileName, 'success');
+        Views.SuperAdmin.loadTab();
+      } catch (e) {}
+    },
+
+    resolveTicket: async function(ticketId) {
+      var resTxt = window.prompt('Enter resolution summary:') || 'Resolved by Platform Admin';
+      try {
+        await Api.call('resolveSupportTicket', AppState.token, ticketId, resTxt);
+        UI.toast('Ticket resolved.', 'success');
+        Views.SuperAdmin.loadTab();
+      } catch (e) {}
+    }
+  };
+</script>
