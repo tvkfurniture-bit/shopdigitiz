@@ -1,489 +1,143 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+
+  <!-- SEO & Brand Metadata -->
   <title>ShopDigitize™ | Global Cloud Retail OS &amp; LocalStore™ Network</title>
+  <meta name="description" content="0% commission cloud retail operating system: branded WhatsApp storefront, POS billing, digital Khata credit ledger, live inventory, and LocalStore™ agent network.">
+  <meta name="theme-color" content="#0F766E">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- OpenGraph / Social Share Metadata -->
+  <meta property="og:title" content="ShopDigitize™ | Cloud Retail OS & LocalStore™">
+  <meta property="og:description" content="Run your entire neighbourhood shop online and at the counter with 0% sales commission.">
+  <meta property="og:type" content="website">
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-
-  <?!= include('UI_DesignSystem') ?>
-</head>
-<body class="bg-surface-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-brand-600 selection:text-white">
-<? var _cu = ''; var _pc = ''; var _tr = ''; try { _cu = canonicalWebAppUrl; } catch (e) {} try { _pc = publicConfigB64; } catch (e) {} try { _tr = initialTrackRef; } catch (e) {} ?>
-
-  <!-- ====================================================================
-       AUTHENTICATED APPLICATION HEADER
-       ==================================================================== -->
-  <header id="app-header" class="bg-surface-900 text-white border-b border-surface-800 sticky top-0 z-30 hidden">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
-      <div class="flex items-center space-x-2.5 min-w-0 flex-1">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white font-display font-black text-base shadow-sm shrink-0">S</div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <span class="font-display font-extrabold text-sm sm:text-base text-white truncate">ShopDigitize<span class="text-brand-400">™</span></span>
-            <span id="header-shop-badge" class="hidden sm:inline-flex text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-brand-900 text-brand-200 border border-brand-700 shrink-0">Active</span>
-          </div>
-          <p id="header-shop-name" class="text-[11px] text-slate-400 font-medium truncate">Loading...</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button id="header-new-bill-btn" onclick="Router.navigate('/pos')" class="hidden md:inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition">
-          <i data-lucide="plus-circle" class="w-4 h-4"></i><span>New Bill</span>
-        </button>
-
-        <button onclick="Views.Notifications.toggleDrawer()" aria-label="Notifications" class="p-2 text-slate-300 hover:text-white hover:bg-surface-800 rounded-xl relative transition">
-          <i data-lucide="bell" class="w-4 h-4 sm:w-5 sm:h-5"></i>
-          <span id="notif-badge" class="hidden absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
-        </button>
-
-        <div class="flex items-center gap-2 pl-2 border-l border-surface-800">
-          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-surface-800 text-slate-100 border border-surface-700 flex items-center justify-center font-bold text-xs shrink-0" id="user-avatar-initials">U</div>
-          <div class="hidden lg:block text-left">
-            <p id="user-display-name" class="text-xs font-semibold text-white leading-tight">User</p>
-            <p id="user-display-role" class="text-[10px] text-slate-400 font-medium">Role</p>
-          </div>
-          <button onclick="App.logout()" title="Logout" aria-label="Logout" class="text-slate-400 hover:text-red-400 p-1.5 rounded-lg hover:bg-surface-800 transition">
-            <i data-lucide="log-out" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- ====================================================================
-       AUTHENTICATED DESKTOP NAVIGATION SUB-BAR
-       ==================================================================== -->
-  <nav id="desktop-nav" class="bg-white border-b border-surface-200 hidden sticky top-14 sm:top-16 z-20 shadow-xs">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center space-x-1 overflow-x-auto no-scrollbar py-1.5">
-      <button onclick="Router.navigate('/dashboard')" data-nav="/dashboard" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i><span>Dashboard</span>
-      </button>
-      <button onclick="Router.navigate('/pos')" data-nav="/pos" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="receipt" class="w-3.5 h-3.5"></i><span>POS Billing</span>
-      </button>
-      <button onclick="Router.navigate('/orders')" data-nav="/orders" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Orders</span>
-      </button>
-      <button onclick="Router.navigate('/products')" data-nav="/products" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="package" class="w-3.5 h-3.5"></i><span>Products</span>
-      </button>
-      <button onclick="Router.navigate('/inventory')" data-nav="/inventory" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="boxes" class="w-3.5 h-3.5"></i><span>Inventory</span>
-      </button>
-      <button onclick="Router.navigate('/suppliers')" data-nav="/suppliers" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="truck" class="w-3.5 h-3.5"></i><span>Suppliers</span>
-      </button>
-      <button onclick="Router.navigate('/customers')" data-nav="/customers" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="book-open" class="w-3.5 h-3.5"></i><span>Khata</span>
-      </button>
-      <button onclick="Router.navigate('/reports')" data-nav="/reports" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i><span>Reports</span>
-      </button>
-      <button onclick="Router.navigate('/growth')" data-nav="/growth" class="nav-link shop-nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>Growth &amp; Staff</span>
-      </button>
-      <button id="nav-superadmin-btn" onclick="Router.navigate('/superadmin')" data-nav="/superadmin" class="nav-link hidden px-3 py-1.5 rounded-lg text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>Platform Admin</span>
-      </button>
-      <button onclick="Router.navigate('/settings')" data-nav="/settings" class="nav-link px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-100 flex items-center gap-1.5 whitespace-nowrap">
-        <i data-lucide="settings" class="w-3.5 h-3.5"></i><span>Settings</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- ====================================================================
-       MAIN VIEWPORT CONTAINER
-       ==================================================================== -->
-  <main id="app-viewport" class="flex-1 w-full relative"></main>
-
-  <!-- ====================================================================
-       AUTHENTICATED MOBILE BOTTOM NAVIGATION BAR
-       ==================================================================== -->
-  <nav id="mobile-bottom-bar" class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-surface-200 z-30 px-2 py-2 flex items-center justify-around shadow-lg hidden">
-    <button onclick="Router.navigate('/dashboard')" class="mobile-shop-only flex flex-col items-center text-slate-600 hover:text-brand-700 text-[11px] font-semibold touch-target">
-      <i data-lucide="layout-dashboard" class="w-5 h-5 mb-0.5"></i><span>Home</span>
-    </button>
-    <button onclick="Router.navigate('/orders')" class="mobile-shop-only flex flex-col items-center text-slate-600 hover:text-brand-700 text-[11px] font-semibold touch-target">
-      <i data-lucide="shopping-bag" class="w-5 h-5 mb-0.5"></i><span>Orders</span>
-    </button>
-    <button onclick="Router.navigate('/pos')" class="mobile-shop-only flex flex-col items-center -top-3 relative">
-      <div class="w-12 h-12 rounded-full bg-brand-700 text-white shadow-lg flex items-center justify-center"><i data-lucide="receipt" class="w-6 h-6"></i></div>
-      <span class="text-[10px] font-bold text-brand-700 mt-0.5">POS</span>
-    </button>
-    <button id="mobile-bottom-khata-btn" onclick="Router.navigate('/customers')" class="mobile-shop-only flex flex-col items-center text-slate-600 hover:text-brand-700 text-[11px] font-semibold touch-target">
-      <i data-lucide="book-open" class="w-5 h-5 mb-0.5"></i><span>Khata</span>
-    </button>
-
-    <button onclick="Router.navigate('/superadmin')" class="mobile-admin-only hidden flex flex-col items-center text-amber-700 text-[11px] font-bold touch-target">
-      <i data-lucide="shield-check" class="w-5 h-5 mb-0.5"></i><span>Admin</span>
-    </button>
-    <button onclick="Router.navigate('/settings')" class="mobile-admin-only hidden flex flex-col items-center text-slate-600 hover:text-brand-700 text-[11px] font-semibold touch-target">
-      <i data-lucide="settings" class="w-5 h-5 mb-0.5"></i><span>Settings</span>
-    </button>
-
-    <button onclick="Views.MobileMenu.toggleDrawer()" class="flex flex-col items-center text-slate-600 hover:text-brand-700 text-[11px] font-semibold touch-target">
-      <i data-lucide="menu" class="w-5 h-5 mb-0.5"></i><span>More</span>
-    </button>
-  </nav>
-
-  <!-- TOAST & MODAL OVERLAYS -->
-  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-  <div id="modal-container" onclick="if(event.target===this) UI.closeModal()" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"></div>
-
-  <!-- ====================================================================
-       CORE RUNTIME BRIDGE & PARTIALS
-       ==================================================================== -->
-  <script>
-    var MemoryStore = {};
-    window.SafeStorage = {
-      getItem: function(key) {
-        try { return window.sessionStorage ? window.sessionStorage.getItem(key) : (MemoryStore[key] || null); }
-        catch (e) { return MemoryStore[key] || null; }
-      },
-      setItem: function(key, val) {
-        MemoryStore[key] = String(val);
-        try { if (window.sessionStorage) window.sessionStorage.setItem(key, val); } catch (e) {}
-      },
-      clear: function() {
-        MemoryStore = {};
-        try { if (window.sessionStorage) window.sessionStorage.clear(); } catch (e) {}
-      }
-    };
-
-    function unpackB64(b64, fallback) {
-      try { return b64 ? JSON.parse(decodeURIComponent(escape(atob(b64)))) : fallback; }
-      catch (e) { return fallback; }
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    window.AppState = {
-      canonicalUrl: "<?= _cu ?>" || window.location.href.split('?')[0].split('#')[0],
-      initialTrackRef: "<?= _tr ?>",
-      publicConfig: unpackB64("<?= _pc ?>", { countryPresets: {}, countryPricing: {}, socialLinks: {} }),
-      token: SafeStorage.getItem('sd_token') || null,
-      user: JSON.parse(SafeStorage.getItem('sd_user') || 'null'),
-      shop: JSON.parse(SafeStorage.getItem('sd_shop') || 'null'),
-      subscription: JSON.parse(SafeStorage.getItem('sd_sub') || 'null'),
-      permissions: JSON.parse(SafeStorage.getItem('sd_perms') || 'null'),
-      cart: [],
-      products: [],
-      categories: [],
-      customers: []
-    };
+    #storeFrame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #F8FAFC;
+    }
 
-    window.Api = {
-      call: function(functionName) {
-        var args = Array.prototype.slice.call(arguments, 1);
-        return new Promise(function(resolve, reject) {
-          if (typeof google === 'undefined' || !google.script || !google.script.run) {
-            UI.toast('Apps Script backend unreachable in offline preview.', 'error');
-            reject(new Error('Google Apps Script runtime unreachable.'));
-            return;
-          }
-          var runner = google.script.run
-            .withSuccessHandler(function(res) {
-              if (res && res.success) {
-                resolve(res.data);
-              } else {
-                var msg = (res && res.message) ? res.message : 'Request failed.';
-                if (res && res.errorCode && (res.errorCode.indexOf('AUTH_EXPIRED') !== -1 || res.errorCode.indexOf('AUTH_SIGNATURE') !== -1)) {
-                  App.logout();
-                }
-                UI.toast(msg, 'error');
-                reject(new Error(msg));
-              }
-            })
-            .withFailureHandler(function(err) {
-              var msg = err ? (err.message || err.toString()) : 'Network error.';
-              UI.toast(msg, 'error');
-              reject(new Error(msg));
-            });
-          runner[functionName].apply(runner, args);
-        });
-      }
-    };
-  </script>
+    #loader {
+      position: fixed;
+      inset: 0;
+      background: #0F172A;
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .brand-loader {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 16px;
+    }
+    .brand-loader span {
+      color: #14B8A6;
+    }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 3.5px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #14B8A6;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    .loader-text {
+      font-size: 13px;
+      color: #94A3B8;
+      margin-top: 14px;
+      font-weight: 500;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loaded #loader {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
 
-  <?!= include('UI_ComponentsAndSvg') ?>
-  <?!= include('UI_PublicSite') ?>
-  <?!= include('UI_MerchantAndAdmin') ?>
+  <!-- Branded Preloader -->
+  <div id="loader">
+    <div class="brand-loader">Shop<span>Digitize™</span></div>
+    <div class="spinner"></div>
+    <div class="loader-text">Loading ShopDigitize™ Retail OS...</div>
+  </div>
+
+  <!-- Google Apps Script Web App Frame -->
+  <iframe
+    id="storeFrame"
+    src=""
+    allow="geolocation; camera; microphone; clipboard-write; payment"
+    title="ShopDigitize Application">
+  </iframe>
 
   <script>
-    window.Views = window.Views || {};
+    /*************************************************************************
+     * CONFIGURATION: Paste your exact deployed Google Apps Script /exec URL
+     *************************************************************************/
+    const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxznGqC3Ibeq6XoV_gV9w-iSOzcP0Id0MDzZd-cauQPDL__V3aOAeWO5samJS8nSb7QVw/exec";
 
-    Views.Notifications = {
-      toggleDrawer: async function() {
-        try {
-          var list = await Api.call('getShopNotifications', AppState.token);
-          UI.showModal(
-            '<div class="p-5 flex flex-col max-h-[80vh]">' +
-              '<div class="border-b border-surface-200 pb-3 mb-3 flex items-center justify-between">' +
-                '<h3 class="text-sm font-bold text-slate-900">Notifications</h3>' +
-                '<button onclick="UI.closeModal()" class="text-xs font-bold text-slate-400">✕</button>' +
-              '</div>' +
-              '<div class="flex-1 overflow-y-auto space-y-2 text-xs">' +
-                (list.length ? list.map(function(n) {
-                  return '<div class="p-3 bg-surface-50 rounded-xl border border-surface-200">' +
-                    '<p class="font-bold text-slate-900">' + Formatters.esc(n.title) + '</p>' +
-                    '<p class="text-slate-600 mt-0.5">' + Formatters.esc(n.message) + '</p>' +
-                    '<span class="text-[10px] text-slate-400 block mt-1">' + Formatters.dateTime(n.createdAt) + '</span>' +
-                  '</div>';
-                }).join('') : '<p class="text-center py-8 text-slate-400">No notifications yet.</p>') +
-              '</div>' +
-            '</div>'
-          );
-        } catch (e) {}
+    const iframe = document.getElementById('storeFrame');
+
+    function buildTargetUrl(searchStr, hashStr) {
+      let url = APPS_SCRIPT_WEBAPP_URL;
+      if (searchStr) {
+        const cleanSearch = searchStr.startsWith('?') ? searchStr.slice(1) : searchStr;
+        if (cleanSearch) {
+          url += (url.includes('?') ? '&' : '?') + cleanSearch;
+        }
       }
+      if (hashStr) {
+        url += hashStr;
+      }
+      return url;
+    }
+
+    function loadFrame() {
+      document.body.classList.remove('loaded');
+      iframe.src = buildTargetUrl(window.location.search, window.location.hash);
+    }
+
+    loadFrame();
+
+    iframe.onload = function() {
+      document.body.classList.add('loaded');
     };
 
-    Views.MobileMenu = {
-      toggleDrawer: function() {
-        var hasShop = Boolean(AppState.shop && AppState.shop.shopId);
-        var isStaff = AppState.user && AppState.user.role === 'STAFF';
-        var perms = AppState.permissions || {};
-        var isAdmin = AppState.user && (AppState.user.role === 'SUPER_ADMIN' || AppState.user.role === 'SALES_REP');
+    // Fallback: hide preloader after 3.5 seconds even if iframe fires late
+    setTimeout(function() {
+      document.body.classList.add('loaded');
+    }, 3500);
 
-        var items = [];
-        if (hasShop) {
-          if (!isStaff || perms.canModifyProducts === true) {
-            items.push('<button onclick="UI.closeModal(); Router.navigate(\'/products\');" class="w-full text-left py-2.5 px-2 font-bold text-slate-700 hover:bg-surface-100 rounded-xl">Products</button>');
-          }
-          if (!isStaff || perms.canAdjustStock === true) {
-            items.push('<button onclick="UI.closeModal(); Router.navigate(\'/inventory\');" class="w-full text-left py-2.5 px-2 font-bold text-slate-700 hover:bg-surface-100 rounded-xl">Inventory</button>');
-          }
-          if (!isStaff || perms.canManagePurchases === true) {
-            items.push('<button onclick="UI.closeModal(); Router.navigate(\'/suppliers\');" class="w-full text-left py-2.5 px-2 font-bold text-slate-700 hover:bg-surface-100 rounded-xl">Suppliers &amp; Purchases</button>');
-          }
-          if (!isStaff || perms.canViewReports === true) {
-            items.push('<button onclick="UI.closeModal(); Router.navigate(\'/reports\');" class="w-full text-left py-2.5 px-2 font-bold text-slate-700 hover:bg-surface-100 rounded-xl">Reports</button>');
-          }
-          if (!isStaff || perms.canManageStaff === true) {
-            items.push('<button onclick="UI.closeModal(); Router.navigate(\'/growth\');" class="w-full text-left py-2.5 px-2 font-bold text-slate-700 hover:bg-surface-100 rounded-xl">Growth, Referrals &amp; Staff</button>');
-          }
-          if (!isStaff) {
-            items.push('<button onclick="UI.closeModal(); Views.Growth.shareStorefrontModal();" class="w-full text-left py-2.5 px-2 font-bold text-emerald-700 hover:bg-emerald-50 rounded-xl">Share Storefront Link</button>');
-          }
-        }
-        if (isAdmin) {
-          items.push('<button onclick="UI.closeModal(); Router.navigate(\'/superadmin\');" class="w-full text-left py-2.5 px-2 font-bold text-amber-700 hover:bg-amber-50 rounded-xl">Platform Admin Command</button>');
-        }
-        if (!isStaff) {
-          items.push('<button onclick="UI.closeModal(); Router.navigate(\'/settings\');" class="w-full text-left py-2.5 px-2 font-bold text-slate-700 hover:bg-surface-100 rounded-xl">Settings &amp; Support</button>');
-        }
-        items.push('<button onclick="UI.closeModal(); App.logout();" class="w-full text-left py-2.5 px-2 font-bold text-red-600 border-t border-surface-200 mt-2 pt-3">Logout</button>');
-
-        UI.showModal(
-          '<div class="p-5 space-y-2 text-xs">' +
-            '<h3 class="text-sm font-bold text-slate-900 border-b border-surface-200 pb-2 mb-2">' + (hasShop ? 'Shop Navigation' : 'Platform Navigation') + '</h3>' +
-            items.join('') +
-          '</div>'
-        );
-      }
-    };
-
-    window.Router = {
-      routes: {},
-      register: function(path, fn) { this.routes[path] = fn; },
-      navigate: function(path) { window.location.hash = path; },
-      resolve: function() {
-        var rawHash = window.location.hash.slice(1) || '/';
-        var path = rawHash.split('?')[0] || '/';
-        var publicRoutes = ['/', '/features', '/pricing', '/about', '/contact', '/faq', '/privacy', '/terms', '/login', '/onboard'];
-        var isPublic = publicRoutes.indexOf(path) !== -1;
-
-        var vp = document.getElementById('app-viewport');
-
-        if (isPublic) {
-          App.hideAuthChrome();
-          vp.className = 'flex-1 w-full relative';
-
-          if (AppState.token && (path === '/login')) {
-            Router.navigate(AppState.user && AppState.user.role === 'SUPER_ADMIN' ? '/superadmin' : '/dashboard');
-            return;
-          }
-
-          if (path === '/') vp.innerHTML = PublicViews.renderHome();
-          else if (path === '/features') vp.innerHTML = PublicViews.renderFeatures();
-          else if (path === '/pricing') vp.innerHTML = PublicViews.renderPricingPage();
-          else if (path === '/about') vp.innerHTML = PublicViews.renderAbout();
-          else if (path === '/contact') vp.innerHTML = PublicViews.renderContact();
-          else if (path === '/faq') vp.innerHTML = PublicViews.renderFaqPage();
-          else if (path === '/privacy') vp.innerHTML = PublicViews.renderLegalPage('privacy');
-          else if (path === '/terms') vp.innerHTML = PublicViews.renderLegalPage('terms');
-          else if (path === '/login') vp.innerHTML = PublicViews.renderLogin();
-          else if (path === '/onboard') vp.innerHTML = PublicViews.renderOnboard();
-
-          if (path === '/' || path === '/pricing') {
-            setTimeout(function() { PublicViews.recalcSavings(); }, 0);
-          }
-          if (window.lucide) lucide.createIcons();
-          window.scrollTo(0, 0);
-          return;
-        }
-
-        if (!AppState.token) {
-          Router.navigate('/login');
-          return;
-        }
-
-        vp.className = 'flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative pb-28 md:pb-8';
-        document.querySelectorAll('.nav-link').forEach(function(btn) {
-          var on = btn.getAttribute('data-nav') === path;
-          btn.classList.toggle('bg-brand-50', on);
-          btn.classList.toggle('text-brand-700', on);
-        });
-
-        var handler = Router.routes[path] || Router.routes['/dashboard'];
-        if (handler) handler();
-        window.scrollTo(0, 0);
-      }
-    };
-
-    window.App = {
-      saveAuthSession: function(data) {
-        SafeStorage.setItem('sd_token', data.token);
-        SafeStorage.setItem('sd_user', JSON.stringify(data.user));
-        SafeStorage.setItem('sd_shop', JSON.stringify(data.shop || null));
-        SafeStorage.setItem('sd_sub', JSON.stringify(data.subscription || null));
-        SafeStorage.setItem('sd_perms', JSON.stringify(data.permissions || null));
-        AppState.token = data.token;
-        AppState.user = data.user;
-        AppState.shop = data.shop || null;
-        AppState.subscription = data.subscription || null;
-        AppState.permissions = data.permissions || null;
-      },
-
-      hideAuthChrome: function() {
-        document.getElementById('app-header').classList.add('hidden');
-        document.getElementById('desktop-nav').classList.add('hidden');
-        document.getElementById('mobile-bottom-bar').classList.add('hidden');
-      },
-
-      ensureNav: function() {
-        if (!AppState.token || !AppState.user) {
-          App.hideAuthChrome();
-          return;
-        }
-        document.getElementById('app-header').classList.remove('hidden');
-        if (window.innerWidth >= 768) {
-          document.getElementById('desktop-nav').classList.remove('hidden');
-          document.getElementById('mobile-bottom-bar').classList.add('hidden');
-        } else {
-          document.getElementById('desktop-nav').classList.add('hidden');
-          document.getElementById('mobile-bottom-bar').classList.remove('hidden');
-        }
-        document.getElementById('header-shop-name').textContent = AppState.shop ? AppState.shop.name : 'Platform Administration';
-        document.getElementById('user-display-name').textContent = AppState.user.fullName || 'User';
-        document.getElementById('user-display-role').textContent = AppState.user.role || '';
-        document.getElementById('user-avatar-initials').textContent = (AppState.user.fullName || 'U').charAt(0).toUpperCase();
-
-        var hasShop = Boolean(AppState.shop && AppState.shop.shopId);
-        var isStaff = AppState.user.role === 'STAFF';
-        var perms = AppState.permissions || {};
-
-        var newBillBtn = document.getElementById('header-new-bill-btn');
-        if (newBillBtn) {
-          newBillBtn.classList.toggle('md:inline-flex', hasShop);
-          if (!hasShop) newBillBtn.classList.add('hidden');
-        }
-
-        document.querySelectorAll('.mobile-shop-only').forEach(function(el) {
-          el.classList.toggle('hidden', !hasShop);
-        });
-        document.querySelectorAll('.mobile-admin-only').forEach(function(el) {
-          el.classList.toggle('hidden', hasShop);
-        });
-
-        if (!hasShop) {
-          document.querySelectorAll('.shop-nav-link').forEach(function(b) { b.classList.add('hidden'); });
-          var settingsBtn = document.querySelector('.nav-link[data-nav="/settings"]');
-          if (settingsBtn) settingsBtn.classList.remove('hidden');
-        } else if (isStaff) {
-          var navAccessMap = {
-            '/dashboard': true,
-            '/pos': perms.canBill !== false,
-            '/orders': perms.canBill !== false,
-            '/products': perms.canModifyProducts === true,
-            '/inventory': perms.canAdjustStock === true,
-            '/suppliers': perms.canManagePurchases === true,
-            '/customers': perms.canManageKhata === true,
-            '/reports': perms.canViewReports === true,
-            '/growth': perms.canManageStaff === true,
-            '/settings': false
-          };
-          for (var pth in navAccessMap) {
-            var btn = document.querySelector('.nav-link[data-nav="' + pth + '"]');
-            if (btn) btn.classList.toggle('hidden', !navAccessMap[pth]);
-          }
-          var khataBottom = document.getElementById('mobile-bottom-khata-btn');
-          if (khataBottom) khataBottom.classList.toggle('hidden', perms.canManageKhata === false);
-        } else {
-          document.querySelectorAll('.nav-link').forEach(function(b) {
-            if (b.id !== 'nav-superadmin-btn') b.classList.remove('hidden');
-          });
-          var khataBottomOwner = document.getElementById('mobile-bottom-khata-btn');
-          if (khataBottomOwner) khataBottomOwner.classList.remove('hidden');
-        }
-
-        var saBtn = document.getElementById('nav-superadmin-btn');
-        if (saBtn) {
-          if (AppState.user.role === 'SUPER_ADMIN' || AppState.user.role === 'SALES_REP') saBtn.classList.remove('hidden');
-          else saBtn.classList.add('hidden');
-        }
-      },
-
-      init: function() {
-        var savedLang = SafeStorage.getItem('sd_lang');
-        if (savedLang && window.I18n) I18n.lang = savedLang;
-
-        Router.register('/dashboard', function() { Views.Dashboard.render(); });
-        Router.register('/pos', function() { Views.POS.render(); });
-        Router.register('/orders', function() { Views.Orders.render(); });
-        Router.register('/products', function() { Views.Products.render(); });
-        Router.register('/inventory', function() { Views.Inventory.render(); });
-        Router.register('/suppliers', function() { Views.Suppliers.render(); });
-        Router.register('/customers', function() { Views.Customers.render(); });
-        Router.register('/reports', function() { Views.Reports.render(); });
-        Router.register('/growth', function() { Views.Growth.render(); });
-        Router.register('/settings', function() { Views.Settings.render(); });
-        Router.register('/superadmin', function() { Views.SuperAdmin.render(); });
-
-        window.addEventListener('hashchange', function() { Router.resolve(); });
-        window.addEventListener('resize', function() {
-          if (AppState.token && document.getElementById('app-header') && !document.getElementById('app-header').classList.contains('hidden')) {
-            App.ensureNav();
-          }
-        });
-        document.addEventListener('keydown', function(e) {
-          if (e.key === 'Escape') UI.closeModal();
-        });
-
-        Router.resolve();
-        if (AppState.initialTrackRef && window.PublicViews) {
-          PublicViews.openOrderTrackerModal(AppState.initialTrackRef);
-        }
-      },
-
-      logout: function() {
-        SafeStorage.clear();
-        AppState.token = null;
-        AppState.user = null;
-        AppState.shop = null;
-        AppState.subscription = null;
-        AppState.permissions = null;
-        AppState.cart = [];
-        App.hideAuthChrome();
-        Router.navigate('/login');
-      }
-    };
-
-    window.addEventListener('DOMContentLoaded', function() { App.init(); });
+    window.addEventListener('popstate', loadFrame);
   </script>
 </body>
 </html>
